@@ -7,10 +7,13 @@ env_file = BASE_DIR / ".env"
 example_env = BASE_DIR / ".env.example"
 
 # โหลด .env เป็นหลัก หากไม่มีให้ fallback ไปหา .env.example เผื่อกรณีเผลอแก้ที่ไฟล์ตัวอย่าง
-if env_file.exists():
-    load_dotenv(env_file, override=True)
-elif example_env.exists():
-    load_dotenv(example_env, override=True)
+def _load_env_file() -> None:
+    if env_file.exists():
+        load_dotenv(env_file, override=True)
+    elif example_env.exists():
+        load_dotenv(example_env, override=True)
+
+_load_env_file()
 
 class Settings:
     PROJECT_NAME: str = "Campus Equipment & Infrastructure Monitoring System"
@@ -39,14 +42,12 @@ class Settings:
     # Telegram Notification Settings (Configured via .env)
     @property
     def TELEGRAM_BOT_TOKEN(self) -> str:
-        if env_file.exists():
-            load_dotenv(env_file, override=True)
+        _load_env_file()
         return os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
 
     @property
     def TELEGRAM_CHAT_ID(self) -> str:
-        if env_file.exists():
-            load_dotenv(env_file, override=True)
+        _load_env_file()
         return os.getenv("TELEGRAM_CHAT_ID", "").strip()
 
     # BRU SSO Login Configuration (Configured via .env)
@@ -54,20 +55,17 @@ class Settings:
 
     @property
     def ALLOW_STUDENT_LOGIN(self) -> bool:
-        if env_file.exists():
-            load_dotenv(env_file, override=True)
+        _load_env_file()
         return os.getenv("ALLOW_STUDENT_LOGIN", "false").lower() in ("true", "1", "yes")
 
     @property
     def ALLOWED_STUDENT_WHITELIST(self) -> str:
-        if env_file.exists():
-            load_dotenv(env_file, override=True)
+        _load_env_file()
         return os.getenv("ALLOWED_STUDENT_WHITELIST", "660112230046").strip()
 
     @property
     def BRU_SSO_API_KEY(self) -> str:
-        if env_file.exists():
-            load_dotenv(env_file, override=True)
+        _load_env_file()
         raw_key = os.getenv("BRU_SSO_API_KEY", "").strip()
         return raw_key.strip("'\"")
 

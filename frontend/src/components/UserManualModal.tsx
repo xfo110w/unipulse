@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { 
   BookOpen, LayoutDashboard, MapPin, Server, AlertTriangle, 
-  CheckCircle2, X, ShieldCheck, Zap, Clock, Info, Check
+  Sliders, X, ShieldCheck, Zap, Clock, Info, Check, Globe, Wrench
 } from 'lucide-react';
 
 interface UserManualModalProps {
@@ -9,7 +9,7 @@ interface UserManualModalProps {
   onClose: () => void;
 }
 
-type ManualTab = 'dashboard' | 'campus' | 'devices' | 'incidents';
+type ManualTab = 'dashboard' | 'campus' | 'devices' | 'incidents' | 'settings';
 
 export const UserManualModal: React.FC<UserManualModalProps> = ({ isOpen, onClose }) => {
   const [activeTab, setActiveTab] = useState<ManualTab>('dashboard');
@@ -42,7 +42,7 @@ export const UserManualModal: React.FC<UserManualModalProps> = ({ isOpen, onClos
                 </span>
               </h2>
               <p className="text-xs text-purple-200/80 mt-0.5">
-                ศูนย์คอมพิวเตอร์และเทคโนโลยีสารสนเทศ — คำแนะนำขั้นตอนการใช้งานระบบ 4 หมวดหมู่หลัก
+                ศูนย์คอมพิวเตอร์และเทคโนโลยีสารสนเทศ — คำแนะนำขั้นตอนการใช้งานระบบ 5 หมวดหมู่หลัก
               </p>
             </div>
           </div>
@@ -55,7 +55,7 @@ export const UserManualModal: React.FC<UserManualModalProps> = ({ isOpen, onClos
           </button>
         </div>
 
-        {/* Navigation Tabs (4 Sections Only) */}
+        {/* Navigation Tabs (5 Sections) */}
         <div className="flex items-center overflow-x-auto bg-slate-100 dark:bg-[#160e2b] px-4 py-2 border-b border-slate-200 dark:border-purple-900/50 space-x-2 shrink-0">
           <button
             onClick={() => handleTabChange('dashboard')}
@@ -104,6 +104,18 @@ export const UserManualModal: React.FC<UserManualModalProps> = ({ isOpen, onClos
             <AlertTriangle className="h-3.5 w-3.5" />
             <span>4. เหตุการณ์ (Incidents)</span>
           </button>
+
+          <button
+            onClick={() => handleTabChange('settings')}
+            className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
+              activeTab === 'settings'
+                ? 'bg-purple-700 text-amber-200 border border-purple-600 dark:bg-purple-800 dark:text-amber-200 dark:border-amber-400/40 shadow-xs'
+                : 'text-slate-600 hover:text-purple-900 hover:bg-white dark:text-purple-300/70 dark:hover:text-amber-200 dark:hover:bg-purple-900/40'
+            }`}
+          >
+            <Sliders className="h-3.5 w-3.5" />
+            <span>5. ตั้งค่า & Telegram</span>
+          </button>
         </div>
 
         {/* Tab Content Body */}
@@ -132,10 +144,11 @@ export const UserManualModal: React.FC<UserManualModalProps> = ({ isOpen, onClos
                     <span>1. กล่องสรุปสถิติ & สุขภาพรวม (SLA %)</span>
                   </h4>
                   <ul className="text-xs space-y-1.5 text-slate-600 dark:text-slate-300 list-disc list-inside">
-                    <li><strong>ความพร้อมระบบ (System Health SLA):</strong> คำนวณร้อยละของอุปกรณ์ที่ออนไลน์เทียบกับทั้งหมด</li>
+                    <li><strong>ความพร้อมระบบ (System Health SLA):</strong> คำนวณร้อยละของอุปกรณ์ที่ออนไลน์เทียบกับอุปกรณ์ที่เปิดเฝ้าระวังทั้งหมด</li>
                     <li><strong>อุปกรณ์ออนไลน์ (Online / UP):</strong> อุปกรณ์ที่ตอบสนองปกติ (สีเขียว)</li>
+                    <li><strong>เตือนล่วงหน้า (Warning):</strong> อุปกรณ์ยังตอบสนองได้ แต่มีความหน่วงสูงกว่า 150 ms (สีเหลือง)</li>
                     <li><strong>อุปกรณ์ขัดข้อง (Offline / DOWN):</strong> อุปกรณ์ที่ไม่ตอบสนอง (สีแดง)</li>
-                    <li><strong>พักตรวจเช็ค (Maintenance):</strong> อุปกรณ์ที่ปิดพักบำรุงรักษาชั่วคราว</li>
+                    <li><strong>พักตรวจเช็ค (Maintenance):</strong> อุปกรณ์ที่ปิดพักบำรุงรักษาชั่วคราว (ไม่นับ SLA ตก)</li>
                   </ul>
                 </div>
 
@@ -155,9 +168,9 @@ export const UserManualModal: React.FC<UserManualModalProps> = ({ isOpen, onClos
                     <span>3. กราฟวิเคราะห์ประสิทธิภาพ & ประวัติสัญญาณ (Performance Graph)</span>
                   </h4>
                   <ul className="text-xs space-y-1.5 text-slate-600 dark:text-slate-300 list-disc list-inside">
-                    <li><strong>การคลิกเพื่อดูกราฟ:</strong> คลิกที่ชื่ออุปกรณ์ใดก็ได้ในหน้าแดชบอร์ดหรือหน้ารายการอุปกรณ์ เพื่อเปิดหน้าต่างวิเคราะห์ปัญหาเชิงลึก</li>
+                    <li><strong>การคลิกเพื่อดูกราฟ & วินิจฉัย:</strong> คลิกที่ชื่ออุปกรณ์หรือปุ่ม <code>กราฟ</code> เพื่อเปิดหน้าต่างประวัติ พร้อมตัววิเคราะห์สาเหตุเบื้องต้น (Diagnostics)</li>
                     <li><strong>Latency Area Chart:</strong> กราฟพื้นที่แสดงความหน่วงตอบสนอง (ms) พร้อมจุดสีแดงมาร์กตำแหน่งเวลาที่สัญญาณดับ (Outage Drop)</li>
-                    <li><strong>Availability Timeline:</strong> แถบสีแสดงความพร้อมย้อนหลัง 20, 50 หรือ 100 รอบล่าสุด</li>
+                    <li><strong>Availability Timeline:</strong> แถบสีแสดงความพร้อมย้อนหลัง 20, 50 หรือ 100 รอบล่าสุด รวมถึงปุ่มกด <code>Ping</code> ทดสอบสัญญาณแบบเรียลไทม์</li>
                   </ul>
                 </div>
               </div>
@@ -170,37 +183,48 @@ export const UserManualModal: React.FC<UserManualModalProps> = ({ isOpen, onClos
               <div className="bg-purple-50 dark:bg-purple-950/20 border border-purple-200 dark:border-purple-800/60 rounded-xl p-4">
                 <h3 className="font-bold text-purple-900 dark:text-amber-300 text-base flex items-center space-x-2">
                   <MapPin className="h-5 w-5" />
-                  <span>หมวดที่ 2: ผังแม่บทและอาคาร 1–23 (Campus Map & Buildings)</span>
+                  <span>หมวดที่ 2: ผังอาคาร 1–110 และ Google Maps (Campus Map)</span>
                 </h3>
                 <p className="text-xs text-purple-800/80 dark:text-purple-300/80 mt-1">
-                  ผังแม่บทมหาวิทยาลัยราชภัฏบุรีรัมย์แบบโต้ตอบ พร้อมระบบหมุดตรวจสุขภาพอุปกรณ์ประจำแต่ละอาคาร
+                  ผังมหาวิทยาลัยราชภัฏบุรีรัมย์แบบโต้ตอบ ครอบคลุม 110 อาคาร/พื้นที่ พร้อมสลับดูได้ทั้งผังแม่บทพิมพ์เขียว, Google Maps และรายชื่ออาคาร
                 </p>
               </div>
 
               <div className="space-y-4">
                 <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50 space-y-2.5">
                   <h4 className="font-bold text-slate-900 dark:text-white text-xs sm:text-sm">
-                    📍 1. การใช้งานผังแม่บทมหาวิทยาลัย (Interactive Map)
+                    📍 1. การใช้งานผังแม่บทพิมพ์เขียว & รายชื่ออาคาร (110 แห่ง)
                   </h4>
                   <ul className="text-xs space-y-2 text-slate-600 dark:text-slate-300">
                     <li className="flex items-start space-x-2">
                       <Check className="h-4 w-4 text-emerald-500 shrink-0 mt-0.5" />
-                      <span><strong>คลิกที่หมุดตัวเลขอาคาร (1 ถึง 23):</strong> ระบบจะเลื่อนหน้าจอลงไปยังข้อมูลสรุปสัญญาณ สุขภาพ SLA และรายการสวิตช์/WiFi ประจำอาคารนั้นทันที</span>
+                      <span><strong>คลิกที่หมุดตัวเลขอาคาร (1–110):</strong> ระบบจะเลื่อนหน้าจอลงไปยังข้อมูลสรุปสัญญาณ สุขภาพ SLA และรายการสวิตช์/WiFi ประจำอาคารนั้นทันที</span>
                     </li>
                     <li className="flex items-start space-x-2">
                       <Check className="h-4 w-4 text-emerald-500 shrink-0 mt-0.5" />
-                      <span><strong>นำเมาส์ไปชี้ (Hover) ที่หมุดอาคาร:</strong> จะมีกล่องสรุปข้อมูลแสดงขึ้นมาทันทีว่า อาคารนี้มีอุปกรณ์กี่เครื่อง และออนไลน์ครบหรือไม่</span>
+                      <span><strong>นำเมาส์ไปชี้ (Hover) ที่หมุดอาคาร:</strong> แสดงกล่องสรุปข้อมูลอุปกรณ์และสถานะออนไลน์ของอาคารนั้นแบบทันที</span>
                     </li>
                     <li className="flex items-start space-x-2">
                       <Check className="h-4 w-4 text-emerald-500 shrink-0 mt-0.5" />
-                      <span><strong>เครื่องมือซูม (+ / - / รีเซ็ต):</strong> ที่มุมขวาบนของผัง มีปุ่มสำหรับซูมขยายและปรับขนาดผังให้พอดีกับหน้าจอ</span>
+                      <span><strong>ปุ่ม "รายชื่ออาคาร (110)":</strong> สลับดูรายชื่ออาคารทั้งหมดในรูปแบบการ์ดพร้อมช่องค้นหา หรือใช้เครื่องมือซูม (<code>+ / - / รีเซ็ต</code>) มุมขวาบนของผัง</span>
                     </li>
+                  </ul>
+                </div>
+
+                <div className="p-4 rounded-xl border border-purple-200 dark:border-purple-800 bg-purple-50/60 dark:bg-purple-950/30 space-y-2.5">
+                  <h4 className="font-bold text-purple-900 dark:text-amber-300 flex items-center space-x-2 text-xs sm:text-sm">
+                    <Globe className="h-4 w-4" />
+                    <span>2. โหมด Google Maps และการปักหมุดอาคาร (Pinning Mode)</span>
+                  </h4>
+                  <ul className="text-xs space-y-1.5 text-slate-700 dark:text-purple-200 list-disc list-inside">
+                    <li><strong>สลับมุมมองแผนที่:</strong> กดเลือกโหมด <strong>ดาวเทียม</strong> (ภาพถ่ายทางอากาศ) หรือ <strong>แผนที่</strong> (ถนน/ผังเมือง) และกดปุ่ม <strong>ผังแม่บทพิมพ์เขียว</strong> เพื่อสลับกลับได้ทุกเมื่อ</li>
+                    <li><strong>การปักหมุดอาคารเอง:</strong> กดปุ่ม <strong>"ปักเลขอาคาร"</strong> เลือกอาคารเป้าหมาย แล้วคลิกตำแหน่งบนแผนที่ภายในกรอบเขต มรภ.บุรีรัมย์ (สามารถลากหมุดเพื่อย้ายตำแหน่งได้ และกด <strong>"เสร็จสิ้นการปักหมุด"</strong> เมื่อเรียบร้อย)</li>
                   </ul>
                 </div>
 
                 <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50 space-y-2.5">
                   <h4 className="font-bold text-slate-900 dark:text-white text-xs sm:text-sm">
-                    🚨 2. ความหมายของสัญลักษณ์หมุดอาคารบนผัง
+                    🚨 3. ความหมายของสัญลักษณ์หมุดอาคารบนผัง
                   </h4>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
                     <div className="p-2.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-500/30 flex items-center space-x-2">
@@ -220,10 +244,10 @@ export const UserManualModal: React.FC<UserManualModalProps> = ({ isOpen, onClos
 
                 <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50 space-y-1.5">
                   <h4 className="font-bold text-slate-900 dark:text-white text-xs sm:text-sm">
-                    🏛️ 3. โครงสร้างอาคารคงที่ (Fixed 1–23 Buildings)
+                    🏛️ 4. โครงสร้างข้อมูลอาคารหลัก (Master Campus Data 1–110)
                   </h4>
                   <p className="text-xs text-slate-600 dark:text-slate-300">
-                    ระบบล็อคโครงสร้างให้อาคาร 1–23 เป็นอาคารหลักถาวรตามผังแม่บทจริงของมหาวิทยาลัยราชภัฏบุรีรัมย์ ไม่สามารถลบหรือแก้ไขรหัสอาคารได้ เพื่อป้องกันความผิดพลาดของฐานข้อมูลและรักษาความสอดคล้องกับผังแผนที่จริง
+                    ระบบจัดเตรียมรายชื่ออาคารและพื้นที่ตามผังแม่บทจริงของมหาวิทยาลัยราชภัฏบุรีรัมย์ไว้ครบทั้ง 110 รายการ เพื่อรักษาความสอดคล้องของรหัสอาคารและข้อมูลจุดติดตั้งอุปกรณ์
                   </p>
                 </div>
               </div>
@@ -239,7 +263,7 @@ export const UserManualModal: React.FC<UserManualModalProps> = ({ isOpen, onClos
                   <span>หมวดที่ 3: การจัดการอุปกรณ์และครุภัณฑ์ (Devices & Assets)</span>
                 </h3>
                 <p className="text-xs text-purple-800/80 dark:text-purple-300/80 mt-1">
-                  การค้นหา คัดกรอง ลงทะเบียนอุปกรณ์ใหม่ และระบบความปลอดภัยในการตรวจสอบวง IP
+                  การค้นหา คัดกรอง ลงทะเบียนอุปกรณ์ใหม่ โหมดพักบำรุงรักษา และระบบตรวจสอบวง IP
                 </p>
               </div>
 
@@ -249,22 +273,27 @@ export const UserManualModal: React.FC<UserManualModalProps> = ({ isOpen, onClos
                     📋 1. การค้นหาและคัดกรองอุปกรณ์
                   </h4>
                   <p className="text-xs text-slate-600 dark:text-slate-300">
-                    ในหน้าอุปกรณ์ คุณสามารถค้นหาได้ทั้งจาก <strong>ชื่ออุปกรณ์, IP Address, เลขครุภัณฑ์, ยี่ห้อ (Cisco, Aruba, Ruijie), หรือรุ่น</strong> และสามารถเลือกกรองตามหมวดหมู่ (สวิตช์ / WiFi AP) หรือกรองเฉพาะอาคารที่ต้องการได้ทันที
+                    ในหน้าอุปกรณ์ คุณสามารถค้นหาได้ทั้งจาก <strong>ชื่ออุปกรณ์, IP Address, เลขครุภัณฑ์, ยี่ห้อ (Cisco, Aruba, Ruijie), หรือรุ่น</strong> และสามารถเลือกกรองตามหมวดหมู่ สถานะ หรือกรองเฉพาะอาคารที่ต้องการได้ทันที
                   </p>
                 </div>
 
                 <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50 space-y-2">
                   <h4 className="font-bold text-slate-900 dark:text-white text-xs sm:text-sm">
-                    ➕ 2. การเพิ่มอุปกรณ์ใหม่ (+ เพิ่มอุปกรณ์ใหม่)
+                    ➕ 2. การเพิ่มและแก้ไขอุปกรณ์ (+ เพิ่มอุปกรณ์ใหม่)
                   </h4>
                   <ul className="text-xs space-y-1.5 text-slate-600 dark:text-slate-300 list-disc list-inside">
                     <li><strong>ข้อมูลทั่วไป:</strong> ระบุชื่ออุปกรณ์, หมวดหมู่, ยี่ห้อ, รุ่น, เลขครุภัณฑ์ และเลือกอาคารที่ติดตั้ง</li>
                     <li><strong>วิธีการตรวจสอบ (Check Type):</strong>
                       <ul className="pl-5 mt-1 space-y-1 list-circle">
                         <li><code>ICMP Ping</code>: ตรวจสอบความพร้อมออนไลน์ด้วยความเร็วสูง</li>
-                        <li><code>SNMP (v2c / v3)</code>: ตรวจสอบ Switch/AP ผ่านพอร์ต 161 (รองรับทั้ง v2c Community String ดั้งเดิม และ SNMP v3 USM ที่เข้ารหัส AES ป้องกันดักจับข้อมูล)</li>
-                        <li><code>TCP Port / HTTP / PJLink</code>: ตรวจสอบพอร์ตเว็บ หรือโปรเจกเตอร์ห้องบรรยาย</li>
+                        <li><code>SNMP (v2c / v3)</code>: ตรวจสอบ Switch/AP ผ่านพอร์ต 161 (รองรับทั้ง v2c Community String และ v3 USM)</li>
+                        <li><code>TCP Port / HTTP / PJLink</code>: ตรวจสอบพอร์ตบริการ เว็บเซิร์ฟเวอร์ หรือโปรเจกเตอร์ห้องบรรยาย (พอร์ต 4352)</li>
+                        <li><code>AGENT</code>: รับข้อมูลสถานะแบบ Heartbeat (CPU, RAM, Disk, Uptime) จากสคริปต์ <code>agent/lab_pc_agent.py</code></li>
                       </ul>
+                    </li>
+                    <li className="flex items-start space-x-1.5 pt-0.5">
+                      <Wrench className="h-3.5 w-3.5 text-amber-500 shrink-0 mt-0.5" />
+                      <span><strong>พักบำรุงรักษา (Maintenance):</strong> กดแก้ไขอุปกรณ์แล้วเปลี่ยนสถานะเป็น <code>MAINTENANCE</code> เพื่อหยุดตรวจจับชั่วคราวโดยไม่แจ้งเตือนและไม่นับ SLA ตก</span>
                     </li>
                   </ul>
                 </div>
@@ -316,7 +345,7 @@ export const UserManualModal: React.FC<UserManualModalProps> = ({ isOpen, onClos
                     </div>
                     <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-500/30 space-y-1">
                       <span className="font-bold text-emerald-700 dark:text-emerald-300 block">3. กู้คืนแล้ว (RESOLVED)</span>
-                      <p className="text-slate-600 dark:text-slate-300 text-[11px]">ระบบปิดเคสให้อัตโนมัติเมื่ออุปกรณ์กลับมาออนไลน์ พร้อมคำนวณเวลารวมที่ดับไป</p>
+                      <p className="text-slate-600 dark:text-slate-300 text-[11px]">ปิดเคสได้ทั้งแบบอัตโนมัติเมื่ออุปกรณ์กลับมาออนไลน์ (Auto-recovered) หรือกดปิดเองพร้อมบันทึกผลการแก้ไข</p>
                     </div>
                   </div>
                 </div>
@@ -328,6 +357,45 @@ export const UserManualModal: React.FC<UserManualModalProps> = ({ isOpen, onClos
                   <p className="text-xs text-slate-600 dark:text-slate-300">
                     เจ้าหน้าที่สามารถกดปุ่ม <strong>"บันทึกการแก้ไข (Resolve)"</strong> เพื่อระบุสาเหตุที่แท้จริงและวิธีการแก้ไขปัญหา (เช่น เสียบสาย LAN ใหม่, รีบูตอุปกรณ์, หรือเปลี่ยนตัวแปลงไฟ) เพื่อเก็บเป็นฐานข้อมูลความรู้ (Knowledge Base) สำหรับอ้างอิงในการแก้ไขปัญหาครั้งถัดไป
                   </p>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 5: SETTINGS & ACCOUNT */}
+          {activeTab === 'settings' && (
+            <div className="space-y-5 animate-in fade-in duration-150">
+              <div className="bg-purple-50 dark:bg-purple-950/20 border border-purple-200 dark:border-purple-800/60 rounded-xl p-4">
+                <h3 className="font-bold text-purple-900 dark:text-amber-300 text-base flex items-center space-x-2">
+                  <Sliders className="h-5 w-5" />
+                  <span>หมวดที่ 5: ตั้งค่าการแจ้งเตือน Telegram & การใช้งานระบบ</span>
+                </h3>
+                <p className="text-xs text-purple-800/80 dark:text-purple-300/80 mt-1">
+                  การตรวจสอบและทดสอบแจ้งเตือนผ่าน Telegram Bot, การเข้าสู่ระบบ BRU SSO และเครื่องมือบนแถบควบคุม
+                </p>
+              </div>
+
+              <div className="space-y-4">
+                <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50 space-y-2">
+                  <h4 className="font-bold text-slate-900 dark:text-white text-xs sm:text-sm">
+                    🔔 1. การแจ้งเตือนผ่าน Telegram (Telegram Alert Channel)
+                  </h4>
+                  <ul className="text-xs space-y-1.5 text-slate-600 dark:text-slate-300 list-disc list-inside">
+                    <li><strong>แจ้งเตือนอัตโนมัติ:</strong> เมื่ออุปกรณ์เปลี่ยนสถานะเป็น <code>OFFLINE</code> (ดับครบ 2 รอบ) หรือ <code>RECOVERED</code> (กลับมาออนไลน์) ระบบจะส่งข้อความพร้อมชื่ออาคารและ Incident ID ไปยังแชต/กลุ่ม Telegram ทันที</li>
+                    <li><strong>การทดสอบส่งข้อความ:</strong> เข้าที่แท็บ <strong>ตั้งค่า & Telegram</strong> เพื่อตรวจสถานะการเชื่อมต่อ และกดปุ่ม <strong>"ทดสอบส่งการแจ้งเตือน Telegram"</strong></li>
+                    <li><strong>ความปลอดภัยของ Token:</strong> ค่า <code>TELEGRAM_BOT_TOKEN</code> และ <code>TELEGRAM_CHAT_ID</code> ถูกกำหนดในไฟล์ <code>.env</code> ฝั่งเซิร์ฟเวอร์เท่านั้น เพื่อไม่ให้ข้อมูลลับถูกแก้ไขหรือเปิดเผยผ่านหน้าเว็บ</li>
+                  </ul>
+                </div>
+
+                <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50 space-y-2">
+                  <h4 className="font-bold text-slate-900 dark:text-white text-xs sm:text-sm">
+                    🔐 2. การเข้าสู่ระบบ BRU SSO & แถบควบคุมด้านบน
+                  </h4>
+                  <ul className="text-xs space-y-1.5 text-slate-600 dark:text-slate-300 list-disc list-inside">
+                    <li><strong>เข้าสู่ระบบด้วย BRU SSO:</strong> รองรับบัญชีอาจารย์และเจ้าหน้าที่/บุคลากร มหาวิทยาลัยราชภัฏบุรีรัมย์</li>
+                    <li><strong>อัปเดตข้อมูลอัตโนมัติ (Auto 15s / Manual):</strong> แถบด้านบนจะรีเฟรชข้อมูลทุก 15 วินาที สามารถคลิกสลับเป็นโหมด <code>Manual</code> หรือกดปุ่มรีเฟรชทันทีได้</li>
+                    <li><strong>โหมดสว่าง / โหมดมืด (Light / Dark Mode):</strong> กดปุ่มรูปพระอาทิตย์/พระจันทร์ที่มุมขวาล่างเพื่อสลับธีมหน้าจอตามความถนัด</li>
+                  </ul>
                 </div>
               </div>
             </div>

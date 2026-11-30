@@ -88,7 +88,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 ระบบเฝ้าระวังและตรวจวัดสถานะโครงสร้างพื้นฐานดิจิทัล (BRU UniPulse)
               </h1>
               <p className="text-xs md:text-sm text-slate-600 dark:text-purple-200/80 mt-1 max-w-2xl">
-                ศูนย์คอมพิวเตอร์และเทคโนโลยีสารสนเทศ — ตรวจสอบการเชื่อมต่อสวิตช์เครือข่าย WiFi Access Point และระบบดิจิทัลประจำอาคาร 1 ถึง 23 แบบรวมศูนย์
+                ศูนย์คอมพิวเตอร์และเทคโนโลยีสารสนเทศ — ตรวจสอบการเชื่อมต่อสวิตช์เครือข่าย WiFi Access Point และระบบดิจิทัลประจำอาคาร 1 ถึง 110 แบบรวมศูนย์
               </p>
             </div>
           </div>
