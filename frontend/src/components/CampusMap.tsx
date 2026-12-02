@@ -1,6 +1,19 @@
-import React from 'react';
-import { MapPin, Info, Globe, Sparkles } from 'lucide-react';
+import React, { useState } from 'react';
+import { MapPin, Info, Globe, ZoomIn, ZoomOut, RotateCcw } from 'lucide-react';
 import { Building, Device } from '../types';
+import { CAMPUS_MAP_PINS, CampusMapPin } from '../data/campusMapPins';
+
+export { CAMPUS_MAP_PINS };
+export type { CampusMapPin };
+
+// Primary lookup table (first occurrence per building ID) kept for reference compatibility
+export const BUILDING_COORDINATES: Record<number, { x: number; y: number; label?: string }> =
+  CAMPUS_MAP_PINS.reduce((acc, pin) => {
+    if (!acc[pin.buildingId]) {
+      acc[pin.buildingId] = { x: pin.x, y: pin.y, label: `อาคาร ${pin.buildingId}` };
+    }
+    return acc;
+  }, {} as Record<number, { x: number; y: number; label?: string }>);
 
 interface CampusMapProps {
   buildings: Building[];
@@ -11,40 +24,25 @@ interface CampusMapProps {
   onSwitchToGrid?: () => void;
 }
 
-// Coordinates (Kept for reference when inserting new master map)
-export const BUILDING_COORDINATES: Record<number, { x: number; y: number; label?: string }> = {
-  1:  { x: 47.5, y: 76.5, label: 'อาคาร 1' },
-  2:  { x: 49.7, y: 72.2, label: 'อาคาร 2' },
-  3:  { x: 59.4, y: 69.9, label: 'อาคาร 3' },
-  4:  { x: 34.0, y: 76.9, label: 'อาคาร 4' },
-  5:  { x: 60.0, y: 77.2, label: 'อาคาร 5' },
-  6:  { x: 50.8, y: 51.6, label: 'อาคาร 6' },
-  7:  { x: 59.6, y: 16.6, label: 'อาคาร 7' },
-  8:  { x: 21.1, y: 57.1, label: 'อาคาร 8' },
-  9:  { x: 72.5, y: 51.1, label: 'อาคาร 9' },
-  10: { x: 48.2, y: 85.8, label: 'อาคาร 10' },
-  11: { x: 73.2, y: 59.9, label: 'อาคาร 11' },
-  12: { x: 24.1, y: 71.7, label: 'อาคาร 12' },
-  13: { x: 21.6, y: 42.1, label: 'อาคาร 13' },
-  14: { x: 13.5, y: 40.8, label: 'อาคาร 14' },
-  15: { x: 91.0, y: 55.4, label: 'อาคาร 15' },
-  16: { x: 19.7, y: 49.5, label: 'อาคาร 16' },
-  17: { x: 63.5, y: 53.8, label: 'อาคาร 17 (หอประชุม)' },
-  18: { x: 61.5, y: 60.5, label: 'อาคาร 18 (ศูนย์อาหาร 1)' },
-  19: { x: 17.5, y: 44.5, label: 'อาคาร 19 (ศูนย์อาหาร 2)' },
-  20: { x: 87.5, y: 78.5, label: 'อาคาร 20 (สนามกีฬา)' },
-  21: { x: 37.0, y: 87.5, label: 'อาคาร 21 (เวทีราชภัฏภิรมย์)' },
-  22: { x: 47.5, y: 21.0, label: 'อาคาร 22 (สระประปา)' },
-  23: { x: 86.0, y: 57.5, label: 'อาคาร 23 (BRU DOME)' },
-};
-
 export const CampusMap: React.FC<CampusMapProps> = ({
   buildings,
+  devices = [],
   selectedBuildingId,
+  onSelectBuilding,
   onSwitchToGoogleMap,
 }) => {
+  const [zoom, setZoom] = useState<number>(100);
+  const [hoveredPinId, setHoveredPinId] = useState<string | null>(null);
+
+  const handleZoomIn = () => setZoom((z) => Math.min(240, z + 25));
+  const handleZoomOut = () => setZoom((z) => Math.max(100, z - 25));
+  const handleResetZoom = () => setZoom(100);
+
+  const findBuildingByNumber = (num: number): Building | undefined =>
+    buildings.find((b) => parseInt(b.code, 10) === num || b.id === num);
+
   return (
-    <div className="bg-white border border-slate-200/90 rounded-2xl overflow-hidden shadow-xs dark:bg-[#120c24]/90 dark:border-purple-900/50 dark:shadow-xl dark:shadow-purple-950/20 flex flex-col transition-colors duration-200">
+    <div className="relative z-0 isolate bg-white border border-slate-200/90 rounded-2xl overflow-hidden shadow-xs dark:bg-[#120c24]/90 dark:border-purple-900/50 dark:shadow-xl dark:shadow-purple-950/20 flex flex-col transition-colors duration-200">
       {/* Map Header & Toolbar */}
       <div className="px-4 py-3 bg-slate-50/90 border-b border-slate-200 dark:bg-[#160e2b]/95 dark:border-purple-900/50 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center space-x-2.5">
@@ -52,22 +50,62 @@ export const CampusMap: React.FC<CampusMapProps> = ({
             <MapPin className="h-4 w-4" />
           </div>
           <div>
-            <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center space-x-2">
+            <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center flex-wrap gap-2">
               <span>ผังแม่บทมหาวิทยาลัยราชภัฏบุรีรัมย์ (BRU Master Campus Map)</span>
               <span className="text-[10px] bg-purple-100 text-purple-800 border border-purple-200 dark:bg-amber-400/15 dark:text-amber-300 dark:border-amber-400/30 px-2 py-0.5 rounded-full font-semibold">
-                กำลังจัดทำผังใหม่
+                ปักเลขอาคาร {CAMPUS_MAP_PINS.length} จุด
               </span>
             </h3>
             <p className="text-[11px] text-slate-500 dark:text-purple-200/70">
-              อยู่ระหว่างจัดทำผังแม่บทฉบับปรับปรุงใหม่ — สามารถสลับไปใช้งาน Google Maps เพื่อดูตำแหน่งและสถานะอุปกรณ์ได้
+              คลิกที่เลขอาคารบนผังเพื่อดูรายละเอียดและสถานะอุปกรณ์ประจำอาคาร
             </p>
           </div>
         </div>
 
-        {/* Action Button */}
+        {/* Zoom Controls & Switch to Google Maps */}
         <div className="flex items-center space-x-2">
+          <div className="flex items-center bg-white dark:bg-slate-900 border border-slate-200 dark:border-purple-900/60 rounded-xl p-0.5 shadow-xs">
+            <button
+              type="button"
+              onClick={handleZoomOut}
+              disabled={zoom <= 100}
+              className="p-1.5 text-slate-600 hover:text-purple-900 hover:bg-slate-100 disabled:opacity-40 dark:text-purple-200 dark:hover:text-amber-300 dark:hover:bg-purple-900/50 rounded-lg transition cursor-pointer disabled:cursor-not-allowed"
+              title="ซูมออก"
+            >
+              <ZoomOut className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={handleResetZoom}
+              className="px-2 py-1 text-[11px] font-mono font-semibold text-slate-700 hover:text-purple-900 dark:text-purple-200 dark:hover:text-amber-300 transition cursor-pointer"
+              title="รีเซ็ตขนาดผัง (100%)"
+            >
+              {zoom}%
+            </button>
+            <button
+              type="button"
+              onClick={handleZoomIn}
+              disabled={zoom >= 240}
+              className="p-1.5 text-slate-600 hover:text-purple-900 hover:bg-slate-100 disabled:opacity-40 dark:text-purple-200 dark:hover:text-amber-300 dark:hover:bg-purple-900/50 rounded-lg transition cursor-pointer disabled:cursor-not-allowed"
+              title="ซูมเข้า"
+            >
+              <ZoomIn className="h-3.5 w-3.5" />
+            </button>
+            {zoom > 100 && (
+              <button
+                type="button"
+                onClick={handleResetZoom}
+                className="p-1.5 text-slate-500 hover:text-purple-900 hover:bg-slate-100 dark:text-purple-300 dark:hover:text-amber-300 dark:hover:bg-purple-900/50 rounded-lg transition cursor-pointer border-l border-slate-200 dark:border-purple-900/60 ml-0.5"
+                title="รีเซ็ตขนาด 100%"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
+
           {onSwitchToGoogleMap && (
             <button
+              type="button"
               onClick={onSwitchToGoogleMap}
               className="flex items-center space-x-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 dark:bg-emerald-950/40 dark:hover:bg-emerald-900/60 dark:text-emerald-300 dark:border-emerald-500/30 transition cursor-pointer shadow-xs"
               title="สลับไปดูแผนที่ Google Maps สภาพแวดล้อมจริง"
@@ -79,49 +117,149 @@ export const CampusMap: React.FC<CampusMapProps> = ({
         </div>
       </div>
 
-      {/* Map Viewport Area - Blank clean state while user is creating new map */}
-      <div 
-        className="relative w-full overflow-hidden bg-slate-50/70 dark:bg-slate-950/60 flex flex-col items-center justify-center p-8 select-none min-h-[460px] max-h-[640px] transition-colors duration-200"
-      >
-        <div className="max-w-md w-full mx-auto text-center p-8 rounded-2xl border-2 border-dashed border-slate-300 dark:border-purple-900/60 bg-white/70 dark:bg-[#160e2b]/50 backdrop-blur-xs shadow-xs">
-          <div className="w-16 h-16 mx-auto mb-4 rounded-2xl bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-amber-300 flex items-center justify-center shadow-inner">
-            <Sparkles className="h-8 w-8 stroke-[1.5]" />
+      {/* Interactive Master Map Viewport */}
+      <div className="relative w-full overflow-auto bg-slate-100 dark:bg-slate-950/80 max-h-[720px] select-none">
+        <div
+          className="relative mx-auto transition-all duration-150"
+          style={{ width: `${zoom}%`, minWidth: zoom > 100 ? `${zoom}%` : '100%' }}
+        >
+          <img
+            src="/campus-map.jpg"
+            alt="ผังแม่บทมหาวิทยาลัยราชภัฏบุรีรัมย์"
+            className="w-full h-auto block select-none"
+            draggable={false}
+          />
+
+          {/* Overlaid Building Number Pins */}
+          <div className="absolute inset-0 pointer-events-none">
+            {CAMPUS_MAP_PINS.map((pin) => {
+              const building = findBuildingByNumber(pin.buildingId);
+              const targetBuildingId = building?.id ?? pin.buildingId;
+              const bDevices = devices.filter((d) => d.building_id === targetBuildingId);
+              const hasOffline = bDevices.some((d) => d.status === 'OFFLINE');
+              const hasWarning = bDevices.some((d) => d.status === 'WARNING');
+              const hasOnline = bDevices.some((d) => d.status === 'ONLINE');
+              const isSelected = selectedBuildingId === targetBuildingId;
+              const isHovered = hoveredPinId === pin.id;
+
+              return (
+                <div
+                  key={pin.id}
+                  style={{
+                    left: `${pin.x}%`,
+                    top: `${pin.y}%`,
+                    transform: 'translate(-50%, -50%)',
+                  }}
+                  className={`absolute pointer-events-auto ${
+                    isHovered ? 'z-50' : isSelected ? 'z-40' : hasOffline ? 'z-30' : 'z-20'
+                  }`}
+                  onMouseEnter={() => setHoveredPinId(pin.id)}
+                  onMouseLeave={() => setHoveredPinId(null)}
+                >
+                  <button
+                    type="button"
+                    onClick={() => onSelectBuilding?.(targetBuildingId)}
+                    className={`relative flex items-center justify-center rounded-full font-mono font-extrabold leading-none transition-all duration-150 cursor-pointer select-none shadow-md ${
+                      zoom >= 150
+                        ? 'h-6 w-6 text-[11px]'
+                        : 'h-4 w-4 sm:h-5 sm:w-5 md:h-[22px] md:w-[22px] text-[9px] sm:text-[10px]'
+                    } ${
+                      isSelected
+                        ? 'bg-gradient-to-tr from-purple-700 via-purple-600 to-amber-500 text-white ring-2 ring-amber-300 scale-125 shadow-lg'
+                        : hasOffline
+                        ? 'bg-rose-600 hover:bg-rose-500 text-white ring-2 ring-white animate-pulse'
+                        : hasWarning
+                        ? 'bg-amber-500 hover:bg-amber-400 text-slate-950 ring-1.5 ring-white'
+                        : hasOnline
+                        ? 'bg-emerald-600 hover:bg-emerald-500 text-white ring-1.5 ring-white'
+                        : 'bg-purple-900/90 hover:bg-purple-700 text-white border border-white/90'
+                    }`}
+                    title={building ? `#${pin.buildingId} ${building.name}` : `อาคาร ${pin.buildingId}`}
+                  >
+                    {pin.buildingId}
+
+                    {hasOffline && (
+                      <span className="absolute -top-1 -right-1 flex h-2.5 w-2.5">
+                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75" />
+                        <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-rose-600 border border-white text-[7px] text-white font-black items-center justify-center">
+                          !
+                        </span>
+                      </span>
+                    )}
+
+                    {bDevices.length > 0 && !hasOffline && (
+                      <span className="absolute -bottom-1 -right-1 bg-emerald-500 text-white text-[7px] font-sans font-bold px-1 rounded-full border border-white leading-tight">
+                        {bDevices.length}
+                      </span>
+                    )}
+                  </button>
+
+                  {/* Hover Tooltip */}
+                  {isHovered && (
+                    <div
+                      className={`absolute left-1/2 -translate-x-1/2 w-52 bg-slate-900/95 backdrop-blur-md border border-purple-500/40 rounded-xl p-2.5 text-white shadow-2xl pointer-events-none z-50 text-[11px] ${
+                        pin.y < 18 ? 'top-full mt-2' : 'bottom-full mb-2'
+                      }`}
+                    >
+                      <div className="flex items-center space-x-1.5 font-bold text-white mb-1">
+                        <span className="bg-purple-700 px-1.5 py-0.5 rounded font-mono text-[10px]">
+                          #{pin.buildingId}
+                        </span>
+                        <span className="truncate">
+                          {building?.name || `อาคาร ${pin.buildingId}`}
+                        </span>
+                      </div>
+                      <div className="text-[10px] text-slate-300 flex items-center justify-between border-t border-slate-700/70 pt-1 mt-1">
+                        <span>อุปกรณ์: {bDevices.length} เครื่อง</span>
+                        {hasOffline ? (
+                          <span className="text-rose-400 font-bold">ขัดข้อง (DOWN)</span>
+                        ) : hasOnline ? (
+                          <span className="text-emerald-400 font-bold">ออนไลน์ปกติ</span>
+                        ) : (
+                          <span className="text-slate-400">ยังไม่มีอุปกรณ์</span>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
-          <h4 className="text-base font-bold text-slate-800 dark:text-white mb-2">
-            กำลังจัดทำผังแม่บทฉบับใหม่
-          </h4>
-          <p className="text-xs text-slate-500 dark:text-purple-200/70 leading-relaxed mb-6">
-            พื้นที่แสดงผังแม่บทจำลองมหาวิทยาลัยราชภัฏบุรีรัมย์ (เคลียร์พื้นที่เรียบร้อยแล้ว) เมื่อทำแผนที่เสร็จแล้วสามารถนำไฟล์ภาพมาใส่เพื่อปักตำแหน่งได้ทันที
-          </p>
-          {onSwitchToGoogleMap && (
-            <button
-              onClick={onSwitchToGoogleMap}
-              className="inline-flex items-center space-x-2 px-4 py-2.5 rounded-xl text-xs font-semibold bg-gradient-to-r from-purple-700 to-indigo-700 hover:from-purple-800 hover:to-indigo-800 text-white shadow-md shadow-purple-900/20 transition cursor-pointer"
-            >
-              <Globe className="h-4 w-4" />
-              <span>เปิดดูบน Google Maps (พร้อมใช้งาน)</span>
-            </button>
-          )}
         </div>
       </div>
 
-      {/* Quick Status Bar under Map */}
+      {/* Quick Status & Legend Bar under Map */}
       <div className="px-4 py-2.5 bg-slate-50 border-t border-slate-200 dark:bg-slate-950/60 dark:border-slate-800/80 flex flex-wrap items-center justify-between text-xs text-slate-600 dark:text-slate-400 gap-2">
         <div className="flex items-center space-x-2">
-          <Info className="h-3.5 w-3.5 text-purple-700 dark:text-indigo-400" />
+          <Info className="h-3.5 w-3.5 text-purple-700 dark:text-indigo-400 shrink-0" />
           <span>
             {selectedBuildingId ? (
               <>
-                กำลังแสดงข้อมูล: <strong className="text-slate-900 dark:text-white">อาคาร {buildings.find(b => b.id === selectedBuildingId)?.name || selectedBuildingId}</strong>
+                กำลังแสดงข้อมูล:{' '}
+                <strong className="text-slate-900 dark:text-white">
+                  {buildings.find((b) => b.id === selectedBuildingId)?.name || `อาคาร ${selectedBuildingId}`}
+                </strong>
               </>
             ) : (
-              'สามารถเลือกอาคารจากปุ่ม "รายชื่ออาคาร" ด้านบนเพื่อดูรายละเอียดและอุปกรณ์'
+              'คลิกที่หมุดเลขอาคารบนผังเพื่อดูรายละเอียดและอุปกรณ์ประจำอาคาร'
             )}
           </span>
         </div>
-        <span className="text-[11px] text-slate-500 dark:text-purple-300/70">
-          ผังแม่บทอยู่ระหว่างการจัดทำ
-        </span>
+
+        <div className="flex flex-wrap items-center gap-3 text-[11px]">
+          <span className="flex items-center space-x-1.5">
+            <span className="h-2.5 w-2.5 rounded-full bg-emerald-600 inline-block" />
+            <span>ปกติ (UP)</span>
+          </span>
+          <span className="flex items-center space-x-1.5">
+            <span className="h-2.5 w-2.5 rounded-full bg-rose-600 inline-block" />
+            <span>ขัดข้อง (! DOWN)</span>
+          </span>
+          <span className="flex items-center space-x-1.5">
+            <span className="h-2.5 w-2.5 rounded-full bg-purple-900 inline-block" />
+            <span>ยังไม่มีอุปกรณ์</span>
+          </span>
+        </div>
       </div>
     </div>
   );

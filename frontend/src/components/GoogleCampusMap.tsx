@@ -668,7 +668,7 @@ export const GoogleCampusMap: React.FC<GoogleCampusMapProps> = ({
         onMouseMove={handleMouseMove}
         onMouseUp={handleMouseUp}
         onWheel={handleWheel}
-        className={`relative w-full h-[520px] sm:h-[620px] bg-slate-950 overflow-hidden ${
+        className={`relative z-0 isolate w-full h-[520px] sm:h-[620px] bg-slate-950 overflow-hidden ${
           isDraggingMap 
             ? 'cursor-grabbing' 
             : isPinningMode 
