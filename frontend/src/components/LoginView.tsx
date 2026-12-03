@@ -188,7 +188,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
                 ) : (
                   <>
                     <LogIn className="h-4 w-4" />
-                    <span>เข้าสู่ระบบ (Sign In)</span>
+                    <span>เข้าสู่ระบบด้วย Bru SSO</span>
                   </>
                 )}
               </button>

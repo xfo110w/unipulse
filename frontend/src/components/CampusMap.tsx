@@ -52,6 +52,9 @@ export const CampusMap: React.FC<CampusMapProps> = ({
           <div>
             <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center flex-wrap gap-2">
               <span>ผังแม่บทมหาวิทยาลัยราชภัฏบุรีรัมย์ (BRU Master Campus Map)</span>
+              <span className="text-[10px] bg-emerald-100 text-emerald-800 border border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/30 px-2 py-0.5 rounded-full font-semibold">
+                ผังมหาวิทยาลัยรวม ปี2570
+              </span>
               <span className="text-[10px] bg-purple-100 text-purple-800 border border-purple-200 dark:bg-amber-400/15 dark:text-amber-300 dark:border-amber-400/30 px-2 py-0.5 rounded-full font-semibold">
                 ปักเลขอาคาร {CAMPUS_MAP_PINS.length} จุด
               </span>
