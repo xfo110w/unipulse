@@ -28,7 +28,7 @@ ENV/
 # Database
 *.db
 *.sqlite3
-data/
+/data/
 
 # Node & Frontend
 node_modules/
