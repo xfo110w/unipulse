@@ -15,7 +15,7 @@
 
 **UniPulse (Campus Equipment & Infrastructure Monitoring System)** คือระบบมอนิเตอร์และตรวจวัดความพร้อมในการใช้งานของอุปกรณ์เครือข่ายและโครงสร้างพื้นฐานในมหาวิทยาลัยแบบรวมศูนย์ ออกแบบมาเพื่อดูแลสวิตช์เครือข่าย (Network Switch), จุดกระจายสัญญาณไวไฟ (WiFi Access Point), โปรเจกเตอร์, เซิร์ฟเวอร์ และอุปกรณ์ประจำอาคาร โดยมีจุดเด่นสำคัญ:
 
-- 🗺️ **แผนที่ดาวเทียม Google Maps แบบปักหมุดเอง (Custom Interactive Google Maps Pinning)**: รองรับการแสดงผลอาคารครบทั้ง **110 อาคาร** ตามผังแม่บทมหาวิทยาลัยราชภัฏบุรีรัมย์ สามารถปักเลขอาคาร ลากย้ายตำแหน่ง และบันทึกพิกัดลงฐานข้อมูลโดยตรง พร้อมระบบ Geofencing ป้องกันการปักนอกเขต มรภ.บุรีรัมย์
+- 🗺️ **ผังแม่บท "ผังมหาวิทยาลัยรวม ปี2570" & แผนที่ดาวเทียม Google Maps (130 จุดหมุดถาวร + ปักพิกัด GPS/ลิงก์)**: แสดงผลผังแม่บทและภาพถ่ายดาวเทียม Google Maps ครบทั้ง **110 อาคาร (130 จุด)** พร้อมระบบ **ปักพิกัด GPS / วางลิงก์ Google Maps** รองรับทั้งเลข `Lat, Lng`, พิกัดองศา (DMS), ลิงก์เต็ม และลิงก์แชร์สั้นจากมือถือ (`maps.app.goo.gl`) พร้อมตัวเลือกแปลงพิกัดแสดงบนผังแม่บทอัตโนมัติ
 - 🌓 **ระบบสลับโหมดสว่างและโหมดมืด (Light & Dark Mode Switcher)**: รองรับทั้ง **โหมดสว่าง (Light Mode)** สีขาวสบายตาเป็นค่าเริ่มต้น และ **โหมดมืด (Dark Mode)** สีม่วงหลวง (BRU Royal Purple & Gold) พร้อมปุ่มสลับโหมดลอยตัวทรงกลม (`🌙 / ☀️`) ที่มุมขวาล่าง และจดจำสถานะผ่าน `localStorage`
 - 🧭 **แถบนำทางสองระดับแบบจัดกึ่งกลาง (2-Tier Centered Navigation Bar)**: จัดระเบียบส่วนหัวเว็บ (Header) เป็น 2 ระดับอย่างสมดุล แถวบนสำหรับตราสัญลักษณ์ มรภ.บุรีรัมย์ และสถานะ SLA ส่วนแถวล่างจัดวางแท็บเมนูหลัก 5 หมวดไว้ **กึ่งกลางหน้าจอ 100%** พร้อมเว้นพื้นที่ซ้าย-ขวาสำหรับฟังก์ชันในอนาคต
 - 🏢 **ระบบโครงสร้างอาคารอัตโนมัติ (Building 1–23 Auto-Seeding)**: ปรับลดความซับซ้อนให้จัดการอุปกรณ์ระดับ **อาคาร (อาคาร 1 ถึง 23)** ได้โดยตรง พร้อมกลไกสร้างข้อมูลอาคารเริ่มต้นให้อัตโนมัติเมื่อเปิดระบบบนเครื่องใหม่ (ย้ายเครื่องแล้วข้อมูลอาคารไม่หาย)
@@ -154,7 +154,19 @@ flowchart TD
 
 ## 📝 บันทึกการปรับปรุงล่าสุด (Changelog)
 
-### เวอร์ชันอัปเดตล่าสุด (25 พฤศจิกายน 2569)
+### เวอร์ชันอัปเดตล่าสุด (3 ธันวาคม 2569)
+- 🗺️ **อัปเดตผังแม่บทใหม่ "ผังมหาวิทยาลัยรวม ปี2570" & หมุดถาวร 130 จุดทั้ง 2 แผนที่:**
+  - แทนที่ภาพผังแม่บทใหม่ (`frontend/public/campus-map.jpg`) และจัดเก็บหมุดอาคารทั้ง **130 จุด** แบบถาวรใน `frontend/src/data/campusMapPins.ts` และ `frontend/src/data/googleMapPins.ts` ให้ตรงกันครบทุกจุด
+  - ปรับฝั่ง Google Maps (`GoogleCampusMap.tsx`) ให้ใช้หมุดถาวรเป็นหลักแทนระบบปักเองเดิม และเปิดให้เลื่อนดูแผนที่ได้อิสระ
+  - แก้ไข CSS Stacking Context (`relative z-0 isolate`) ของแผนที่ทั้ง 2 แบบ เพื่อป้องกันหมุดลอยทะลุแถบ Navbar เมื่อเลื่อนหน้าจอ
+- 📍 **เพิ่มระบบปักพิกัด GPS และแกะลิงก์ Google Maps หลายรูปแบบ (`CoordinatePinModal.tsx`):**
+  - รองรับการวางเลข `Lat, Lng` (`14.98910, 103.10000`), พิกัดองศา (DMS), ลิงก์ Google Maps เต็ม (`!3d...!4d...`, `?q=`, `@lat,lng`), `geo:` URI และ **ลิงก์สั้นจากมือถือ (`maps.app.goo.gl`, `goo.gl`)** ผ่าน Backend API `POST /api/v1/locations/resolve-map-link`
+  - รองรับทั้งการกด **"ดูตำแหน่งทันที"** บน Google Maps และการบันทึกหมุดพิกัดลงฐานข้อมูล (`custom_pins` ผ่าน `/api/v1/locations/custom-pins`)
+  - เพิ่มตัวเลือกเสริม **"แสดงหมุดนี้บนผังแม่บทพิมพ์เขียวด้วย"** โดยคำนวณแปลงพิกัด `(Lat, Lng) → (x%, y%)` อัตโนมัติจากจุดอ้างอิง 93 อาคาร (`geoToBlueprint.ts`) พร้อมปรับแก้องศา/ตำแหน่งได้
+- 🔐 **ปรับปรุงหน้าเข้าสู่ระบบ:**
+  - เปลี่ยนข้อความปุ่มเข้าสู่ระบบใน `LoginView.tsx` เป็น **`เข้าสู่ระบบด้วย Bru SSO`**
+
+### เวอร์ชัน (25 พฤศจิกายน 2569)
 - 🔐 **เชื่อมต่อระบบเข้าสู่ระบบกลาง BRU SSO (Buriram Rajabhat University Single Sign-On):**
   - พัฒนาโมดูล `backend/routers/auth.py` ทำหน้าที่เป็น Secure Gateway เชื่อมต่อไปยัง `https://sso.bru.ac.th/api/login` ด้วย `X-API-Key`
   - เพิ่มระบบตรวจสิทธิ์ (RBAC): กรองอนุญาตเฉพาะอาจารย์และเจ้าหน้าที่/บุคลากร (`staff_id`, `departmentid`) และ Whitelist บัญชีนักศึกษาผู้ทดสอบระบบ (`660112230046`)
@@ -315,9 +327,9 @@ unipulse/
 │   ├── main.py                  # FastAPI entrypoint, Lifespan auto-seeding & SPA serving
 │   ├── config.py                # Environment configuration & defaults
 │   ├── database.py              # SQLAlchemy async engine & session
-│   ├── models.py                # Building, Room, Device, HealthLog, Incident models
+│   ├── models.py                # Building, Room, Device, HealthLog, Incident, CustomPin models
 │   ├── schemas.py               # Pydantic v2 schemas
-│   ├── init_defaults.py         # Auto-seed อาคาร 1–23 เมื่อเริ่มต้นระบบด้วยฐานข้อมูลว่าง
+│   ├── init_defaults.py         # Auto-seed อาคาร 1–110 เมื่อเริ่มต้นระบบด้วยฐานข้อมูลว่าง
 │   ├── seed_data.py             # Seed demo university buildings, devices & incidents
 │   ├── requirements.txt
 │   ├── monitor/
@@ -328,17 +340,21 @@ unipulse/
 │   └── routers/
 │       ├── auth.py              # Authentication router เชื่อมต่อ BRU SSO (/api/v1/auth/login) พร้อมตรวจสิทธิ์ RBAC
 │       ├── devices.py           # Device CRUD, manual ping, telemetry, logs & incidents
-│       ├── locations.py         # Campus buildings management
+│       ├── locations.py         # Campus buildings, custom GPS pins & Google Maps link resolver
 │       ├── incidents.py         # Incident acknowledge & resolution
 │       ├── stats.py             # Dashboard statistics & SLA analytics
 │       └── settings.py          # System settings & test alerts
 ├── frontend/
 │   ├── public/
-│   │   └── campus-map.jpg       # รูปภาพผังแม่บทมหาวิทยาลัยราชภัฏบุรีรัมย์
+│   │   └── campus-map.jpg       # รูปภาพผังแม่บทมหาวิทยาลัยราชภัฏบุรีรัมย์ (ปี 2570)
 │   ├── src/
+│   │   ├── data/
+│   │   │   ├── campusMapPins.ts     # พิกัดหมุดอาคาร 130 จุดบนผังแม่บทพิมพ์เขียว
+│   │   │   └── googleMapPins.ts     # พิกัดหมุดอาคาร 130 จุดบน Google Maps
 │   │   ├── components/
-│   │   │   ├── CampusMap.tsx        # Interactive Campus Map พร้อมหมุดอาคาร 1–23 & ป้ายเตือน !
-│   │   │   ├── GoogleCampusMap.tsx  # Google Maps Live Satellite Embed วิทยาเขต มรภ.บุรีรัมย์
+│   │   │   ├── CampusMap.tsx        # Interactive Campus Map พร้อมหมุด 130 จุด, Zoom & GPS pins
+│   │   │   ├── GoogleCampusMap.tsx  # Google Maps Live Satellite Embed & GPS pins
+│   │   │   ├── CoordinatePinModal.tsx # หน้าต่างกรอกพิกัด Lat/Lng หรือวางลิงก์ Google Maps
 │   │   │   ├── CampusView.tsx       # หน้าผังอาคาร (สลับ Blueprint / Google Maps / Grid) และสรุปรายอาคาร
 │   │   │   ├── DashboardView.tsx    # Live matrix, KPI cards & quick ping check
 │   │   │   ├── DevicesView.tsx      # ตารางจัดการอุปกรณ์ ค้นหา กรอง และ Export CSV
@@ -351,7 +367,9 @@ unipulse/
 │   │   │   ├── UserManualModal.tsx  # หน้าต่างคู่มือการใช้งานระบบ (4 หมวดหมู่หลัก)
 │   │   │   └── LoginView.tsx        # หน้าจอเข้าสู่ระบบ BRU SSO (Buriram Rajabhat University Single Sign-On)
 │   │   ├── utils/
-│   │   │   └── date.ts          # จัดรูปแบบวันเวลาไทย (GMT+7) และคำนวณระยะเวลา
+│   │   │   ├── date.ts              # จัดรูปแบบวันเวลาไทย (GMT+7) และคำนวณระยะเวลา
+│   │   │   ├── coordinateParser.ts  # แปลงพิกัดหลายรูปแบบ (Decimal, DMS, Google Maps URL)
+│   │   │   └── geoToBlueprint.ts    # แปลงพิกัด Lat/Lng เป็นตำแหน่ง % บนผังแม่บท
 │   │   ├── api.ts               # Frontend API client
 │   │   ├── types.ts             # TypeScript interfaces
 │   │   └── App.tsx              # Main application layout & polling

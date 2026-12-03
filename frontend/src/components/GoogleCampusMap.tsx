@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
   Globe, MapPin, Layers, ZoomIn, ZoomOut,
-  RotateCcw, Compass, ShieldCheck, Info, X, Map as MapIcon
+  RotateCcw, Compass, ShieldCheck, Info, X, Map as MapIcon,
+  Navigation, ExternalLink, Edit3, Trash2
 } from 'lucide-react';
-import { Building, Device } from '../types';
+import { Building, Device, CustomPin } from '../types';
 import { GOOGLE_MAP_PINS, GoogleMapPin } from '../data/googleMapPins';
 
 export { GOOGLE_MAP_PINS };
@@ -12,9 +13,16 @@ export type { GoogleMapPin };
 interface GoogleCampusMapProps {
   buildings: Building[];
   devices: Device[];
+  customPins?: CustomPin[];
+  previewCoord?: { lat: number; lng: number; label?: string } | null;
+  focusTarget?: { lat: number; lng: number; ts: number } | null;
   selectedBuildingId: number | null;
   onSelectBuilding: (buildingId: number) => void;
   onSwitchToBlueprint?: () => void;
+  onOpenCoordinateModal?: (prefill?: { lat?: number; lng?: number }) => void;
+  onEditCustomPin?: (pin: CustomPin) => void;
+  onDeleteCustomPin?: (pinId: number) => void;
+  onClearPreview?: () => void;
 }
 
 // Web Mercator projection formulas (EPSG:3857) - used by Google Maps & Leaflet
@@ -38,13 +46,20 @@ function worldPixelToLatLng(x: number, y: number, zoom: number): { lat: number; 
 export const GoogleCampusMap: React.FC<GoogleCampusMapProps> = ({
   buildings,
   devices,
+  customPins = [],
+  previewCoord = null,
+  focusTarget = null,
   selectedBuildingId,
   onSelectBuilding,
   onSwitchToBlueprint,
+  onOpenCoordinateModal,
+  onEditCustomPin,
+  onDeleteCustomPin,
+  onClearPreview,
 }) => {
   // Map Type: 'hybrid' (satellite + labels) vs 'roadmap' (vector standard map)
   const [mapType, setMapType] = useState<'hybrid' | 'roadmap'>('hybrid');
-  // Zoom level: default 17 covers BRU campus nicely (range 15 to 20)
+  // Zoom level: default 17 covers BRU campus nicely (range 14 to 20)
   const [zoomLevel, setZoomLevel] = useState<number>(17);
 
   // BRU coordinates center: 14.98910, 103.10000 (centered on campus)
@@ -56,10 +71,21 @@ export const GoogleCampusMap: React.FC<GoogleCampusMapProps> = ({
   const mapViewportRef = useRef<HTMLDivElement>(null);
 
   const [activePopupPinId, setActivePopupPinId] = useState<string | null>(null);
+  const [activeCustomPinId, setActiveCustomPinId] = useState<number | null>(null);
 
   // Interactive Panning State
   const [isDraggingMap, setIsDraggingMap] = useState<boolean>(false);
   const dragStartRef = useRef<{ clientX: number; clientY: number; startWorldX: number; startWorldY: number } | null>(null);
+
+  // Focus & zoom onto target coordinates when jumping from GPS search/save
+  useEffect(() => {
+    if (focusTarget) {
+      setCenter({ lat: focusTarget.lat, lng: focusTarget.lng });
+      setZoomLevel((prev) => Math.max(prev, 18));
+      setActivePopupPinId(null);
+      setActiveCustomPinId(null);
+    }
+  }, [focusTarget]);
 
   // Measure container size
   useEffect(() => {
@@ -126,14 +152,9 @@ export const GoogleCampusMap: React.FC<GoogleCampusMapProps> = ({
     const newWorldY = dragStartRef.current.startWorldY - dy;
     const newCenter = worldPixelToLatLng(newWorldX, newWorldY, zoomLevel);
 
-    // Limit pan bounds to comfortable viewing around BRU campus perimeter
-    const minPanLat = 14.9820;
-    const maxPanLat = 14.9950;
-    const minPanLng = 103.0920;
-    const maxPanLng = 103.1075;
-
-    const clampedLat = Math.max(minPanLat, Math.min(maxPanLat, newCenter.lat));
-    const clampedLng = Math.max(minPanLng, Math.min(maxPanLng, newCenter.lng));
+    // Allow panning smoothly even if custom GPS pins are slightly outside campus
+    const clampedLat = Math.max(-85, Math.min(85, newCenter.lat));
+    const clampedLng = Math.max(-180, Math.min(180, newCenter.lng));
 
     setCenter({ lat: clampedLat, lng: clampedLng });
   };
@@ -143,7 +164,7 @@ export const GoogleCampusMap: React.FC<GoogleCampusMapProps> = ({
     dragStartRef.current = null;
   };
 
-  const minZoom = 15;
+  const minZoom = 14;
   const maxZoom = 20;
 
   // Mouse Wheel Zoom
@@ -180,9 +201,14 @@ export const GoogleCampusMap: React.FC<GoogleCampusMapProps> = ({
               <span className="text-[10px] bg-emerald-100 text-emerald-800 border border-emerald-200 dark:bg-emerald-500/20 dark:text-emerald-300 dark:border-emerald-500/30 px-2 py-0.5 rounded-full font-semibold whitespace-nowrap">
                 ปักเลขอาคาร {GOOGLE_MAP_PINS.length} จุด
               </span>
+              {customPins.length > 0 && (
+                <span className="text-[10px] bg-sky-100 text-sky-800 border border-sky-200 dark:bg-sky-500/20 dark:text-sky-300 dark:border-sky-500/30 px-2 py-0.5 rounded-full font-semibold whitespace-nowrap">
+                  หมุดพิกัด GPS {customPins.length} จุด
+                </span>
+              )}
             </h3>
             <p className="text-[11px] text-slate-500 dark:text-purple-200/70 truncate">
-              แผนที่ดาวเทียมเลื่อนและซูมได้อิสระ • คลิกที่ตัวเลขอาคารเพื่อตรวจดูอุปกรณ์
+              แผนที่ดาวเทียมเลื่อนและซูมได้อิสระ • คลิกที่ตัวเลขอาคารหรือหมุด GPS เพื่อตรวจดูข้อมูล
             </p>
           </div>
         </div>
@@ -218,6 +244,19 @@ export const GoogleCampusMap: React.FC<GoogleCampusMapProps> = ({
               <span>แผนที่</span>
             </button>
           </div>
+
+          {/* Add / Jump by GPS or Google Maps Link */}
+          {onOpenCoordinateModal && (
+            <button
+              type="button"
+              onClick={() => onOpenCoordinateModal()}
+              className="flex items-center space-x-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-sky-600 hover:bg-sky-700 text-white shadow-xs transition cursor-pointer shrink-0"
+              title="กรอกเลข Lat, Lng หรือวางลิงก์ Google Maps เพื่อดูตำแหน่งหรือปักหมุด"
+            >
+              <Navigation className="h-3.5 w-3.5" />
+              <span>ปักพิกัด GPS / ลิงก์</span>
+            </button>
+          )}
 
           {/* Quick jump to custom blueprint map */}
           {onSwitchToBlueprint && (
@@ -302,7 +341,7 @@ export const GoogleCampusMap: React.FC<GoogleCampusMapProps> = ({
           ))}
         </div>
 
-        {/* Overlaid Building Pins (Glued directly to Geo Coordinates as you Pan and Zoom) */}
+        {/* Overlaid Building Pins + Custom GPS Pins */}
         <div className="absolute inset-0 pointer-events-none z-20">
           {GOOGLE_MAP_PINS.map((pin) => {
             const building = findBuildingByNumber(pin.buildingId);
@@ -341,6 +380,7 @@ export const GoogleCampusMap: React.FC<GoogleCampusMapProps> = ({
                   onMouseDown={(e) => e.stopPropagation()}
                   onClick={(e) => {
                     e.stopPropagation();
+                    setActiveCustomPinId(null);
                     onSelectBuilding(targetBuildingId);
                     setActivePopupPinId(isPopupOpen ? null : pin.id);
                   }}
@@ -357,7 +397,6 @@ export const GoogleCampusMap: React.FC<GoogleCampusMapProps> = ({
                 >
                   {pin.buildingId}
 
-                  {/* Red offline warning dot */}
                   {hasOffline && (
                     <span className="absolute -top-1 -right-1 flex h-3 w-3">
                       <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75"></span>
@@ -365,7 +404,6 @@ export const GoogleCampusMap: React.FC<GoogleCampusMapProps> = ({
                     </span>
                   )}
 
-                  {/* Device count pill */}
                   {bDevices.length > 0 && !hasOffline && (
                     <span className="absolute -bottom-1 -right-1 bg-emerald-500 text-white text-[8px] font-sans font-bold px-1 rounded-full border border-white">
                       {bDevices.length}
@@ -402,7 +440,6 @@ export const GoogleCampusMap: React.FC<GoogleCampusMapProps> = ({
                       {building?.description || 'ไม่มีคำอธิบาย'}
                     </p>
 
-                    {/* Status badge */}
                     <div className="p-2 rounded-xl bg-slate-950/80 border border-purple-900/60 mb-2 space-y-1">
                       <div className="flex items-center justify-between text-[11px]">
                         <span className="text-slate-400">สถานะอุปกรณ์:</span>
@@ -450,6 +487,189 @@ export const GoogleCampusMap: React.FC<GoogleCampusMapProps> = ({
               </div>
             );
           })}
+
+          {/* Saved Custom GPS Pins */}
+          {customPins.map((cp) => {
+            const pinWorld = latLngToWorldPixel(cp.lat, cp.lng, zoomLevel);
+            const screenX = pinWorld.x - centerWorld.x + containerSize.width / 2;
+            const screenY = pinWorld.y - centerWorld.y + containerSize.height / 2;
+
+            if (screenX < -60 || screenX > containerSize.width + 60 || screenY < -60 || screenY > containerSize.height + 60) {
+              return null;
+            }
+
+            const linkedBuilding = cp.building_id ? buildings.find((b) => b.id === cp.building_id) : undefined;
+            const isPopupOpen = activeCustomPinId === cp.id;
+
+            return (
+              <div
+                key={`custom-${cp.id}`}
+                style={{
+                  position: 'absolute',
+                  left: `${screenX}px`,
+                  top: `${screenY}px`,
+                  transform: 'translate(-50%, -50%)',
+                }}
+                className={isPopupOpen ? 'z-50' : 'z-30'}
+              >
+                <button
+                  type="button"
+                  onMouseDown={(e) => e.stopPropagation()}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setActivePopupPinId(null);
+                    setActiveCustomPinId(isPopupOpen ? null : cp.id);
+                    if (linkedBuilding) {
+                      onSelectBuilding(linkedBuilding.id);
+                    }
+                  }}
+                  className={`relative flex items-center justify-center h-7 w-7 rounded-full bg-sky-500 hover:bg-sky-400 text-white ring-2 ring-white shadow-lg transition-all cursor-pointer pointer-events-auto ${
+                    isPopupOpen ? 'scale-125 ring-amber-300' : ''
+                  }`}
+                  title={`${cp.name} (${cp.lat.toFixed(5)}, ${cp.lng.toFixed(5)})`}
+                >
+                  <MapPin className="h-4 w-4" />
+                </button>
+
+                {isPopupOpen && (
+                  <div
+                    onMouseDown={(e) => e.stopPropagation()}
+                    onClick={(e) => e.stopPropagation()}
+                    className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 w-64 bg-slate-900/95 backdrop-blur-md border border-sky-400/60 rounded-2xl p-3 text-white shadow-2xl pointer-events-auto z-50 text-xs space-y-2"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <span className="inline-block text-[10px] bg-sky-500/20 text-sky-300 border border-sky-400/30 px-1.5 py-0.2 rounded font-semibold mb-1">
+                          หมุดพิกัด GPS
+                        </span>
+                        <h4 className="font-bold text-white text-xs leading-snug">{cp.name}</h4>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setActiveCustomPinId(null)}
+                        className="text-slate-400 hover:text-white p-0.5 cursor-pointer shrink-0"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+
+                    <div className="text-[11px] font-mono text-sky-300 bg-slate-950/80 px-2 py-1 rounded-lg border border-slate-800">
+                      {cp.lat.toFixed(6)}, {cp.lng.toFixed(6)}
+                    </div>
+
+                    {cp.note && (
+                      <p className="text-[11px] text-slate-300 leading-relaxed">{cp.note}</p>
+                    )}
+
+                    {linkedBuilding && (
+                      <div className="text-[11px] text-amber-300">
+                        อาคาร: #{linkedBuilding.code} {linkedBuilding.name}
+                      </div>
+                    )}
+
+                    <div className="flex items-center justify-between gap-1.5 pt-1 border-t border-slate-800">
+                      <a
+                        href={`https://www.google.com/maps?q=${cp.lat},${cp.lng}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center space-x-1 text-[11px] text-sky-300 hover:text-sky-200 underline"
+                      >
+                        <ExternalLink className="h-3 w-3" />
+                        <span>เปิด Maps</span>
+                      </a>
+                      <div className="flex items-center space-x-1">
+                        {onEditCustomPin && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setActiveCustomPinId(null);
+                              onEditCustomPin(cp);
+                            }}
+                            className="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 text-[11px] font-semibold flex items-center space-x-1 cursor-pointer"
+                          >
+                            <Edit3 className="h-3 w-3" />
+                            <span>แก้</span>
+                          </button>
+                        )}
+                        {onDeleteCustomPin && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setActiveCustomPinId(null);
+                              onDeleteCustomPin(cp.id);
+                            }}
+                            className="px-2 py-1 rounded-lg bg-rose-950/80 hover:bg-rose-900 text-rose-300 text-[11px] font-semibold flex items-center space-x-1 cursor-pointer"
+                          >
+                            <Trash2 className="h-3 w-3" />
+                            <span>ลบ</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+
+          {/* Temporary Preview Marker (Jump / View Coordinate without saving yet) */}
+          {previewCoord && (() => {
+            const pinWorld = latLngToWorldPixel(previewCoord.lat, previewCoord.lng, zoomLevel);
+            const screenX = pinWorld.x - centerWorld.x + containerSize.width / 2;
+            const screenY = pinWorld.y - centerWorld.y + containerSize.height / 2;
+            if (screenX < -60 || screenX > containerSize.width + 60 || screenY < -60 || screenY > containerSize.height + 60) {
+              return null;
+            }
+            return (
+              <div
+                style={{
+                  position: 'absolute',
+                  left: `${screenX}px`,
+                  top: `${screenY}px`,
+                  transform: 'translate(-50%, -50%)',
+                }}
+                className="z-50 pointer-events-auto"
+              >
+                <div className="relative flex items-center justify-center">
+                  <span className="animate-ping absolute inline-flex h-10 w-10 rounded-full bg-amber-400 opacity-60" />
+                  <div className="relative h-8 w-8 rounded-full bg-amber-400 text-slate-950 ring-3 ring-white shadow-2xl flex items-center justify-center">
+                    <Navigation className="h-4 w-4" />
+                  </div>
+                </div>
+                <div
+                  onMouseDown={(e) => e.stopPropagation()}
+                  className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 w-60 bg-slate-900/95 border border-amber-400 rounded-xl p-2.5 text-white shadow-2xl text-xs space-y-2"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-amber-300 text-[11px]">
+                      {previewCoord.label || 'ตำแหน่งพิกัดที่ค้นหา'}
+                    </span>
+                    {onClearPreview && (
+                      <button
+                        type="button"
+                        onClick={onClearPreview}
+                        className="text-slate-400 hover:text-white cursor-pointer"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </div>
+                  <div className="font-mono text-[11px] text-slate-200">
+                    {previewCoord.lat.toFixed(6)}, {previewCoord.lng.toFixed(6)}
+                  </div>
+                  {onOpenCoordinateModal && (
+                    <button
+                      type="button"
+                      onClick={() => onOpenCoordinateModal({ lat: previewCoord.lat, lng: previewCoord.lng })}
+                      className="w-full py-1 px-2 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-[11px] cursor-pointer"
+                    >
+                      บันทึกเป็นหมุดถาวร
+                    </button>
+                  )}
+                </div>
+              </div>
+            );
+          })()}
         </div>
 
         {/* Floating Campus Badge */}
@@ -459,7 +679,7 @@ export const GoogleCampusMap: React.FC<GoogleCampusMapProps> = ({
             <div className="font-bold text-white flex items-center space-x-1.5">
               <span>มหาวิทยาลัยราชภัฏบุรีรัมย์ (BRU)</span>
               <span className="text-[10px] text-amber-300 bg-amber-400/20 px-1.5 py-0.2 rounded font-mono">
-                {GOOGLE_MAP_PINS.length} หมุดอาคาร
+                {GOOGLE_MAP_PINS.length} อาคาร
               </span>
             </div>
             <div className="text-[11px] text-purple-200/80">
@@ -478,13 +698,19 @@ export const GoogleCampusMap: React.FC<GoogleCampusMapProps> = ({
               <span className="font-semibold text-slate-800 dark:text-white">
                 วิธีใช้งานแผนที่ Google Maps:
               </span>{' '}
-              คลิกค้างแล้วลากเพื่อเลื่อนดูอาคารต่างๆ ทั่ววิทยาเขต มรภ.บุรีรัมย์ และหมุนล้อเมาส์เพื่อซูมเข้า/ออก หรือคลิกที่ตัวเลขอาคารเพื่อตรวจดูอุปกรณ์
+              คลิกค้างแล้วลากเพื่อเลื่อนดูอาคาร หมุนล้อเมาส์เพื่อซูม หรือกดปุ่ม <strong>"ปักพิกัด GPS / ลิงก์"</strong> เพื่อวางเลข Lat, Lng หรือลิงก์แชร์จากมือถือได้ทันที
             </div>
           </div>
 
-          <div className="flex items-center space-x-2 text-[11px] text-slate-500 dark:text-purple-300/70 shrink-0">
-            <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" />
-            <span>เลื่อนและซูมได้อย่างอิสระ</span>
+          <div className="flex items-center space-x-3 text-[11px] text-slate-500 dark:text-purple-300/70 shrink-0">
+            <span className="flex items-center space-x-1">
+              <span className="h-2.5 w-2.5 rounded-full bg-sky-500 inline-block" />
+              <span>หมุดพิกัด GPS</span>
+            </span>
+            <span className="flex items-center space-x-1">
+              <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" />
+              <span>เลื่อนและซูมได้อย่างอิสระ</span>
+            </span>
           </div>
         </div>
       </div>

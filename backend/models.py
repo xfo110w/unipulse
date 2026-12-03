@@ -129,3 +129,18 @@ class BuildingPin(Base):
     lat: Mapped[float] = mapped_column(Float, nullable=False)
     lng: Mapped[float] = mapped_column(Float, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
+class CustomPin(Base):
+    __tablename__ = "custom_pins"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True, autoincrement=True)
+    name: Mapped[str] = mapped_column(String(150), nullable=False)
+    note: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    lat: Mapped[float] = mapped_column(Float, nullable=False)
+    lng: Mapped[float] = mapped_column(Float, nullable=False)
+    building_id: Mapped[Optional[int]] = mapped_column(Integer, ForeignKey("buildings.id", ondelete="SET NULL"), nullable=True)
+    show_on_blueprint: Mapped[bool] = mapped_column(Boolean, default=False)
+    blueprint_x: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    blueprint_y: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)

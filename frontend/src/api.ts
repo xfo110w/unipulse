@@ -1,4 +1,4 @@
-import type { DashboardStats, Device, Building, Room, Incident, HealthLog, BuildingPin } from './types';
+import type { DashboardStats, Device, Building, Room, Incident, HealthLog, BuildingPin, CustomPin } from './types';
 
 const BASE_URL = '/api/v1';
 
@@ -197,6 +197,72 @@ export const api = {
   async deleteBuildingPin(buildingId: number): Promise<void> {
     const res = await fetch(`${BASE_URL}/locations/building-pins/${buildingId}`, { method: 'DELETE' });
     if (!res.ok) throw new Error('Failed to delete building pin');
+  },
+
+  // Custom GPS / Map Link Pins
+  async resolveMapLink(input_text: string): Promise<{ lat: number; lng: number; resolved_url?: string; source_type: string }> {
+    const res = await fetch(`${BASE_URL}/locations/resolve-map-link`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ input_text }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.detail || 'ไม่สามารถแกะพิกัดจากลิงก์นี้ได้');
+    return data;
+  },
+
+  async getCustomPins(): Promise<CustomPin[]> {
+    const res = await fetch(`${BASE_URL}/locations/custom-pins`);
+    if (!res.ok) throw new Error('Failed to fetch custom pins');
+    return res.json();
+  },
+
+  async createCustomPin(pin: {
+    name: string;
+    note?: string;
+    lat: number;
+    lng: number;
+    building_id?: number | null;
+    show_on_blueprint: boolean;
+    blueprint_x?: number | null;
+    blueprint_y?: number | null;
+  }): Promise<CustomPin> {
+    const res = await fetch(`${BASE_URL}/locations/custom-pins`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(pin),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.detail || 'ไม่สามารถบันทึกหมุดพิกัดได้');
+    return data;
+  },
+
+  async updateCustomPin(
+    id: number,
+    pin: Partial<{
+      name: string;
+      note: string | null;
+      lat: number;
+      lng: number;
+      building_id: number | null;
+      show_on_blueprint: boolean;
+      blueprint_x: number | null;
+      blueprint_y: number | null;
+    }>
+  ): Promise<CustomPin> {
+    const res = await fetch(`${BASE_URL}/locations/custom-pins/${id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(pin),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.detail || 'ไม่สามารถอัปเดตหมุดพิกัดได้');
+    return data;
+  },
+
+  async deleteCustomPin(id: number): Promise<void> {
+    const res = await fetch(`${BASE_URL}/locations/custom-pins/${id}`, { method: 'DELETE' });
+    if (!res.ok) throw new Error('ไม่สามารถลบหมุดพิกัดได้');
   },
 
   // BRU SSO Authentication

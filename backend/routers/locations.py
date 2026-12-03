@@ -1,15 +1,20 @@
 from datetime import datetime, timezone
-from typing import List
+import re
+from typing import List, Optional, Tuple
+from urllib.parse import urlparse, unquote
 from fastapi import APIRouter, Depends, HTTPException, status
+import httpx
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from backend.database import get_db
-from backend.models import Building, Room, BuildingPin
+from backend.models import Building, Room, BuildingPin, CustomPin
 from backend.schemas import (
     BuildingCreate, BuildingRead, RoomCreate, RoomRead,
-    BuildingPinCreate, BuildingPinRead
+    BuildingPinCreate, BuildingPinRead,
+    CustomPinCreate, CustomPinUpdate, CustomPinRead,
+    MapLinkResolveRequest, MapLinkResolveResponse
 )
 
 router = APIRouter(prefix="/api/v1/locations", tags=["Locations"])
@@ -118,4 +123,168 @@ async def delete_building_pin(building_id: int, db: AsyncSession = Depends(get_d
     if pin:
         await db.delete(pin)
         await db.commit()
+    return None
+
+# ==========================================
+# Custom GPS / Map Link Pins & Resolver
+# ==========================================
+TRUSTED_MAP_HOSTS = {
+    "maps.app.goo.gl",
+    "goo.gl",
+    "g.co",
+    "google.com",
+    "www.google.com",
+    "maps.google.com",
+    "google.co.th",
+    "www.google.co.th",
+    "maps.google.co.th",
+}
+
+def _valid_lat_lng(lat: float, lng: float) -> bool:
+    return -90.0 <= lat <= 90.0 and -180.0 <= lng <= 180.0
+
+def _extract_coords_from_text(text: str) -> Optional[Tuple[float, float, str]]:
+    s = unquote((text or "").strip())
+
+    # 1. Exact dropped-pin syntax in Google Maps URLs: !3dLAT!4dLNG
+    m_3d4d = re.search(r"!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)", s)
+    if m_3d4d:
+        lat, lng = float(m_3d4d.group(1)), float(m_3d4d.group(2))
+        if _valid_lat_lng(lat, lng):
+            return lat, lng, "google_maps_place"
+
+    # 2. Query parameters (?q=lat,lng, query=lat,lng, ll=lat,lng, center=lat,lng, destination=lat,lng)
+    m_qp = re.search(r"[?&](?:q|query|ll|center|destination|sll)=(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)", s)
+    if m_qp:
+        lat, lng = float(m_qp.group(1)), float(m_qp.group(2))
+        if _valid_lat_lng(lat, lng):
+            return lat, lng, "google_maps_query"
+
+    # 3. @lat,lng in Google Maps URL
+    m_at = re.search(r"@(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)", s)
+    if m_at:
+        lat, lng = float(m_at.group(1)), float(m_at.group(2))
+        if _valid_lat_lng(lat, lng):
+            return lat, lng, "google_maps_at"
+
+    # 4. DMS format: 14°59'20.8"N 103°06'00.0"E
+    m_dms = re.search(
+        r"(\d{1,3})\s*[°º]\s*(\d{1,2})\s*['′]\s*(\d{1,2}(?:\.\d+)?)\s*(?:\"|″)?\s*([NSns])\s*[, ]*\s*"
+        r"(\d{1,3})\s*[°º]\s*(\d{1,2})\s*['′]\s*(\d{1,2}(?:\.\d+)?)\s*(?:\"|″)?\s*([EWew])",
+        s
+    )
+    if m_dms:
+        lat = int(m_dms.group(1)) + int(m_dms.group(2)) / 60.0 + float(m_dms.group(3)) / 3600.0
+        if m_dms.group(4).upper() == "S":
+            lat = -lat
+        lng = int(m_dms.group(5)) + int(m_dms.group(6)) / 60.0 + float(m_dms.group(7)) / 3600.0
+        if m_dms.group(8).upper() == "W":
+            lng = -lng
+        if _valid_lat_lng(lat, lng):
+            return round(lat, 6), round(lng, 6), "dms"
+
+    # 5. Direct decimal pair (e.g. "14.98910, 103.10000" or "Lat: 14.98910 Lng: 103.10000")
+    m_dec = re.search(r"(-?\d{1,2}\.\d{3,})\s*[,\s;/|]+\s*(-?\d{1,3}\.\d{3,})", s)
+    if m_dec:
+        lat, lng = float(m_dec.group(1)), float(m_dec.group(2))
+        if _valid_lat_lng(lat, lng):
+            return lat, lng, "decimal"
+
+    return None
+
+@router.post("/resolve-map-link", response_model=MapLinkResolveResponse)
+async def resolve_map_link(payload: MapLinkResolveRequest):
+    raw = (payload.input_text or "").strip()
+
+    # Try direct extraction first
+    direct = _extract_coords_from_text(raw)
+    if direct:
+        return MapLinkResolveResponse(lat=direct[0], lng=direct[1], source_type=direct[2])
+
+    # Extract URL if embedded in shared text from mobile app (e.g. "Dropped pin https://maps.app.goo.gl/...")
+    m_url = re.search(r"(https?://[^\s]+)", raw)
+    if not m_url:
+        raise HTTPException(
+            status_code=400,
+            detail="ไม่พบพิกัด Lat, Lng หรือลิงก์แผนที่ที่ถูกต้องในข้อความ"
+        )
+
+    target_url = m_url.group(1)
+    parsed = urlparse(target_url)
+    host = (parsed.hostname or "").lower()
+    if host not in TRUSTED_MAP_HOSTS:
+        raise HTTPException(
+            status_code=400,
+            detail="รองรับเฉพาะลิงก์จาก Google Maps (maps.app.goo.gl, goo.gl, google.com/maps)"
+        )
+
+    try:
+        async with httpx.AsyncClient(follow_redirects=True, timeout=8.0) as client:
+            resp = await client.get(
+                target_url,
+                headers={"User-Agent": "Mozilla/5.0 (compatible; UniPulse/1.0)"}
+            )
+            final_url = str(resp.url)
+            extracted = _extract_coords_from_text(final_url)
+            if extracted:
+                return MapLinkResolveResponse(
+                    lat=extracted[0],
+                    lng=extracted[1],
+                    resolved_url=final_url,
+                    source_type="google_maps_short_link"
+                )
+            # Fallback: search response body for embedded Google Maps coordinates
+            body_extracted = _extract_coords_from_text(resp.text[:50000])
+            if body_extracted:
+                return MapLinkResolveResponse(
+                    lat=body_extracted[0],
+                    lng=body_extracted[1],
+                    resolved_url=final_url,
+                    source_type="google_maps_short_link"
+                )
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=502, detail=f"ไม่สามารถเปิดลิงก์ Google Maps ได้: {str(e)}")
+
+    raise HTTPException(
+        status_code=400,
+        detail="ไม่สามารถแกะค่าพิกัด Lat, Lng จากลิงก์นี้ได้ กรุณาลองคัดลอกลิงก์เต็มหรือเลขพิกัดมาวาง"
+    )
+
+@router.get("/custom-pins", response_model=List[CustomPinRead])
+async def list_custom_pins(db: AsyncSession = Depends(get_db)):
+    stmt = select(CustomPin).order_by(CustomPin.id.desc())
+    res = await db.execute(stmt)
+    return res.scalars().all()
+
+@router.post("/custom-pins", response_model=CustomPinRead, status_code=status.HTTP_201_CREATED)
+async def create_custom_pin(payload: CustomPinCreate, db: AsyncSession = Depends(get_db)):
+    pin = CustomPin(**payload.model_dump())
+    db.add(pin)
+    await db.commit()
+    await db.refresh(pin)
+    return pin
+
+@router.put("/custom-pins/{pin_id}", response_model=CustomPinRead)
+async def update_custom_pin(pin_id: int, payload: CustomPinUpdate, db: AsyncSession = Depends(get_db)):
+    stmt = select(CustomPin).where(CustomPin.id == pin_id)
+    pin = (await db.execute(stmt)).scalar_one_or_none()
+    if not pin:
+        raise HTTPException(status_code=404, detail="Custom pin not found")
+    for k, v in payload.model_dump(exclude_unset=True).items():
+        setattr(pin, k, v)
+    pin.updated_at = datetime.utcnow()
+    await db.commit()
+    await db.refresh(pin)
+    return pin
+
+@router.delete("/custom-pins/{pin_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_custom_pin(pin_id: int, db: AsyncSession = Depends(get_db)):
+    stmt = select(CustomPin).where(CustomPin.id == pin_id)
+    pin = (await db.execute(stmt)).scalar_one_or_none()
+    if not pin:
+        raise HTTPException(status_code=404, detail="Custom pin not found")
+    await db.delete(pin)
+    await db.commit()
     return None

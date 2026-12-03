@@ -1,13 +1,14 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   Building2, AlertTriangle, 
   Tv, Monitor, Server, Wifi, Network, X, Activity,
   Zap, TrendingUp, Stethoscope, Edit3, RefreshCw, LayoutGrid
 } from 'lucide-react';
-import { Building, Device } from '../types';
+import { Building, Device, CustomPin } from '../types';
 import { api } from '../api';
 import { CampusMap } from './CampusMap';
 import { GoogleCampusMap } from './GoogleCampusMap';
+import { CoordinatePinModal } from './CoordinatePinModal';
 
 interface CampusViewProps {
   buildings: Building[];
@@ -39,6 +40,45 @@ export const CampusView: React.FC<CampusViewProps> = ({
   const [previousMapMode, setPreviousMapMode] = useState<'map' | 'google'>('map');
   const [checkingIds, setCheckingIds] = useState<number[]>([]);
   const [gridSearch, setGridSearch] = useState<string>('');
+
+  // Custom GPS / Map Link Pins state
+  const [customPins, setCustomPins] = useState<CustomPin[]>([]);
+  const [isCoordModalOpen, setIsCoordModalOpen] = useState(false);
+  const [editingCustomPin, setEditingCustomPin] = useState<CustomPin | null>(null);
+  const [prefillCoord, setPrefillCoord] = useState<{ lat?: number; lng?: number }>({});
+  const [coordDefaultShowOnBlueprint, setCoordDefaultShowOnBlueprint] = useState(false);
+  const [previewCoord, setPreviewCoord] = useState<{ lat: number; lng: number; label?: string } | null>(null);
+  const [googleFocusTarget, setGoogleFocusTarget] = useState<{ lat: number; lng: number; ts: number } | null>(null);
+
+  useEffect(() => {
+    api.getCustomPins()
+      .then((pins) => setCustomPins(pins))
+      .catch(() => {});
+  }, []);
+
+  const handleOpenCoordinateModal = (prefill?: { lat?: number; lng?: number }, fromBlueprint = false) => {
+    setEditingCustomPin(null);
+    setPrefillCoord(prefill || {});
+    setCoordDefaultShowOnBlueprint(fromBlueprint);
+    setIsCoordModalOpen(true);
+  };
+
+  const handleEditCustomPin = (pin: CustomPin) => {
+    setEditingCustomPin(pin);
+    setPrefillCoord({});
+    setCoordDefaultShowOnBlueprint(pin.show_on_blueprint);
+    setIsCoordModalOpen(true);
+  };
+
+  const handleDeleteCustomPin = async (pinId: number) => {
+    if (!window.confirm('ต้องการลบหมุดพิกัด GPS นี้ใช่หรือไม่?')) return;
+    try {
+      await api.deleteCustomPin(pinId);
+      setCustomPins((prev) => prev.filter((p) => p.id !== pinId));
+    } catch (err: any) {
+      alert(err.message || 'ลบหมุดไม่สำเร็จ');
+    }
+  };
 
   const handleSwitchToMap = () => {
     setPreviousMapMode('map');
@@ -266,6 +306,7 @@ export const CampusView: React.FC<CampusViewProps> = ({
             <CampusMap
               buildings={sortedBuildings}
               devices={devices}
+              customPins={customPins}
               selectedBuildingId={selectedBuilding?.id || null}
               onSelectBuilding={(id) => {
                 setSelectedBuildingId(id);
@@ -277,6 +318,9 @@ export const CampusView: React.FC<CampusViewProps> = ({
                 }, 50);
               }}
               onSwitchToGoogleMap={handleSwitchToGoogle}
+              onOpenCoordinateModal={() => handleOpenCoordinateModal(undefined, true)}
+              onEditCustomPin={handleEditCustomPin}
+              onDeleteCustomPin={handleDeleteCustomPin}
             />
           )}
 
@@ -285,6 +329,9 @@ export const CampusView: React.FC<CampusViewProps> = ({
             <GoogleCampusMap
               buildings={sortedBuildings}
               devices={devices}
+              customPins={customPins}
+              previewCoord={previewCoord}
+              focusTarget={googleFocusTarget}
               selectedBuildingId={selectedBuilding?.id || null}
               onSelectBuilding={(id) => {
                 setSelectedBuildingId(id);
@@ -296,6 +343,10 @@ export const CampusView: React.FC<CampusViewProps> = ({
                 }, 50);
               }}
               onSwitchToBlueprint={handleSwitchToMap}
+              onOpenCoordinateModal={(prefill) => handleOpenCoordinateModal(prefill, false)}
+              onEditCustomPin={handleEditCustomPin}
+              onDeleteCustomPin={handleDeleteCustomPin}
+              onClearPreview={() => setPreviewCoord(null)}
             />
           )}
 
@@ -559,6 +610,34 @@ export const CampusView: React.FC<CampusViewProps> = ({
           )}
         </>
       )}
+
+      {/* GPS / Google Maps Link Coordinate Pin Modal */}
+      <CoordinatePinModal
+        isOpen={isCoordModalOpen}
+        onClose={() => setIsCoordModalOpen(false)}
+        buildings={sortedBuildings}
+        editingPin={editingCustomPin}
+        initialLat={prefillCoord.lat}
+        initialLng={prefillCoord.lng}
+        defaultShowOnBlueprint={coordDefaultShowOnBlueprint}
+        onPreviewLocation={(coord) => {
+          setPreviewCoord(coord);
+          setGoogleFocusTarget({ lat: coord.lat, lng: coord.lng, ts: Date.now() });
+          setPreviousMapMode('google');
+          setViewMode('google');
+        }}
+        onSaved={(saved, isEdit) => {
+          setCustomPins((prev) =>
+            isEdit ? prev.map((p) => (p.id === saved.id ? saved : p)) : [saved, ...prev]
+          );
+          setPreviewCoord(null);
+          if (viewMode === 'google' || !saved.show_on_blueprint) {
+            setGoogleFocusTarget({ lat: saved.lat, lng: saved.lng, ts: Date.now() });
+            setPreviousMapMode('google');
+            setViewMode('google');
+          }
+        }}
+      />
     </div>
   );
 };

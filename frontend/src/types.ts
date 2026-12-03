@@ -25,6 +25,20 @@ export interface BuildingPin {
   updated_at?: string;
 }
 
+export interface CustomPin {
+  id: number;
+  name: string;
+  note?: string | null;
+  lat: number;
+  lng: number;
+  building_id?: number | null;
+  show_on_blueprint: boolean;
+  blueprint_x?: number | null;
+  blueprint_y?: number | null;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface Device {
   id: number;
   name: string;

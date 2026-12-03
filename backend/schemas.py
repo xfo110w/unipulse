@@ -190,6 +190,50 @@ class BuildingPinRead(BaseModel):
     lng: float
     updated_at: datetime
 
+# Custom GPS / Google Maps Link Pin Schemas
+class CustomPinCreate(BaseModel):
+    name: str = Field(..., min_length=1, max_length=150)
+    note: Optional[str] = None
+    lat: float = Field(..., ge=-90.0, le=90.0)
+    lng: float = Field(..., ge=-180.0, le=180.0)
+    building_id: Optional[int] = None
+    show_on_blueprint: bool = False
+    blueprint_x: Optional[float] = Field(None, ge=0.0, le=100.0)
+    blueprint_y: Optional[float] = Field(None, ge=0.0, le=100.0)
+
+class CustomPinUpdate(BaseModel):
+    name: Optional[str] = Field(None, min_length=1, max_length=150)
+    note: Optional[str] = None
+    lat: Optional[float] = Field(None, ge=-90.0, le=90.0)
+    lng: Optional[float] = Field(None, ge=-180.0, le=180.0)
+    building_id: Optional[int] = None
+    show_on_blueprint: Optional[bool] = None
+    blueprint_x: Optional[float] = Field(None, ge=0.0, le=100.0)
+    blueprint_y: Optional[float] = Field(None, ge=0.0, le=100.0)
+
+class CustomPinRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    name: str
+    note: Optional[str] = None
+    lat: float
+    lng: float
+    building_id: Optional[int] = None
+    show_on_blueprint: bool
+    blueprint_x: Optional[float] = None
+    blueprint_y: Optional[float] = None
+    created_at: datetime
+    updated_at: datetime
+
+class MapLinkResolveRequest(BaseModel):
+    input_text: str = Field(..., min_length=1, max_length=2000)
+
+class MapLinkResolveResponse(BaseModel):
+    lat: float
+    lng: float
+    resolved_url: Optional[str] = None
+    source_type: str
+
 # Authentication Schemas (BRU SSO)
 class LoginRequest(BaseModel):
     username: str

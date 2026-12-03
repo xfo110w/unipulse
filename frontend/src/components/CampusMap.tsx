@@ -1,6 +1,9 @@
 import React, { useState } from 'react';
-import { MapPin, Info, Globe, ZoomIn, ZoomOut, RotateCcw } from 'lucide-react';
-import { Building, Device } from '../types';
+import {
+  MapPin, Info, Globe, ZoomIn, ZoomOut, RotateCcw,
+  Navigation, ExternalLink, Edit3, Trash2, X
+} from 'lucide-react';
+import { Building, Device, CustomPin } from '../types';
 import { CAMPUS_MAP_PINS, CampusMapPin } from '../data/campusMapPins';
 
 export { CAMPUS_MAP_PINS };
@@ -18,21 +21,30 @@ export const BUILDING_COORDINATES: Record<number, { x: number; y: number; label?
 interface CampusMapProps {
   buildings: Building[];
   devices?: Device[];
+  customPins?: CustomPin[];
   selectedBuildingId: number | null;
   onSelectBuilding?: (buildingId: number) => void;
   onSwitchToGoogleMap?: () => void;
   onSwitchToGrid?: () => void;
+  onOpenCoordinateModal?: () => void;
+  onEditCustomPin?: (pin: CustomPin) => void;
+  onDeleteCustomPin?: (pinId: number) => void;
 }
 
 export const CampusMap: React.FC<CampusMapProps> = ({
   buildings,
   devices = [],
+  customPins = [],
   selectedBuildingId,
   onSelectBuilding,
   onSwitchToGoogleMap,
+  onOpenCoordinateModal,
+  onEditCustomPin,
+  onDeleteCustomPin,
 }) => {
   const [zoom, setZoom] = useState<number>(100);
   const [hoveredPinId, setHoveredPinId] = useState<string | null>(null);
+  const [activeCustomPinId, setActiveCustomPinId] = useState<number | null>(null);
 
   const handleZoomIn = () => setZoom((z) => Math.min(240, z + 25));
   const handleZoomOut = () => setZoom((z) => Math.max(100, z - 25));
@@ -40,6 +52,10 @@ export const CampusMap: React.FC<CampusMapProps> = ({
 
   const findBuildingByNumber = (num: number): Building | undefined =>
     buildings.find((b) => parseInt(b.code, 10) === num || b.id === num);
+
+  const blueprintCustomPins = customPins.filter(
+    (p) => p.show_on_blueprint && p.blueprint_x != null && p.blueprint_y != null
+  );
 
   return (
     <div className="relative z-0 isolate bg-white border border-slate-200/90 rounded-2xl overflow-hidden shadow-xs dark:bg-[#120c24]/90 dark:border-purple-900/50 dark:shadow-xl dark:shadow-purple-950/20 flex flex-col transition-colors duration-200">
@@ -58,6 +74,11 @@ export const CampusMap: React.FC<CampusMapProps> = ({
               <span className="text-[10px] bg-purple-100 text-purple-800 border border-purple-200 dark:bg-amber-400/15 dark:text-amber-300 dark:border-amber-400/30 px-2 py-0.5 rounded-full font-semibold">
                 ปักเลขอาคาร {CAMPUS_MAP_PINS.length} จุด
               </span>
+              {blueprintCustomPins.length > 0 && (
+                <span className="text-[10px] bg-sky-100 text-sky-800 border border-sky-200 dark:bg-sky-500/20 dark:text-sky-300 dark:border-sky-500/30 px-2 py-0.5 rounded-full font-semibold">
+                  หมุดพิกัด GPS {blueprintCustomPins.length} จุด
+                </span>
+              )}
             </h3>
             <p className="text-[11px] text-slate-500 dark:text-purple-200/70">
               คลิกที่เลขอาคารบนผังเพื่อดูรายละเอียดและสถานะอุปกรณ์ประจำอาคาร
@@ -65,8 +86,8 @@ export const CampusMap: React.FC<CampusMapProps> = ({
           </div>
         </div>
 
-        {/* Zoom Controls & Switch to Google Maps */}
-        <div className="flex items-center space-x-2">
+        {/* Zoom Controls, GPS Add & Switch to Google Maps */}
+        <div className="flex flex-wrap items-center gap-2">
           <div className="flex items-center bg-white dark:bg-slate-900 border border-slate-200 dark:border-purple-900/60 rounded-xl p-0.5 shadow-xs">
             <button
               type="button"
@@ -105,6 +126,18 @@ export const CampusMap: React.FC<CampusMapProps> = ({
               </button>
             )}
           </div>
+
+          {onOpenCoordinateModal && (
+            <button
+              type="button"
+              onClick={onOpenCoordinateModal}
+              className="flex items-center space-x-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-sky-600 hover:bg-sky-700 text-white shadow-xs transition cursor-pointer"
+              title="เพิ่มพิกัด GPS / วางลิงก์ Google Maps"
+            >
+              <Navigation className="h-3.5 w-3.5" />
+              <span>ปักพิกัด GPS / ลิงก์</span>
+            </button>
+          )}
 
           {onSwitchToGoogleMap && (
             <button
@@ -161,7 +194,10 @@ export const CampusMap: React.FC<CampusMapProps> = ({
                 >
                   <button
                     type="button"
-                    onClick={() => onSelectBuilding?.(targetBuildingId)}
+                    onClick={() => {
+                      setActiveCustomPinId(null);
+                      onSelectBuilding?.(targetBuildingId);
+                    }}
                     className={`relative flex items-center justify-center rounded-full font-mono font-extrabold leading-none transition-all duration-150 cursor-pointer select-none shadow-md ${
                       zoom >= 150
                         ? 'h-6 w-6 text-[11px]'
@@ -227,6 +263,115 @@ export const CampusMap: React.FC<CampusMapProps> = ({
                 </div>
               );
             })}
+
+            {/* Optional Custom GPS Pins toggled for Blueprint */}
+            {blueprintCustomPins.map((cp) => {
+              const linkedBuilding = cp.building_id ? buildings.find((b) => b.id === cp.building_id) : undefined;
+              const isOpen = activeCustomPinId === cp.id;
+
+              return (
+                <div
+                  key={`bp-custom-${cp.id}`}
+                  style={{
+                    left: `${cp.blueprint_x}%`,
+                    top: `${cp.blueprint_y}%`,
+                    transform: 'translate(-50%, -50%)',
+                  }}
+                  className={`absolute pointer-events-auto ${isOpen ? 'z-50' : 'z-30'}`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveCustomPinId(isOpen ? null : cp.id);
+                      if (linkedBuilding) {
+                        onSelectBuilding?.(linkedBuilding.id);
+                      }
+                    }}
+                    className={`flex items-center justify-center rounded-full bg-sky-500 hover:bg-sky-400 text-white ring-2 ring-white shadow-lg transition-all cursor-pointer ${
+                      zoom >= 150 ? 'h-6 w-6' : 'h-5 w-5'
+                    } ${isOpen ? 'scale-125 ring-amber-300' : ''}`}
+                    title={`${cp.name} (${cp.lat.toFixed(5)}, ${cp.lng.toFixed(5)})`}
+                  >
+                    <MapPin className="h-3.5 w-3.5" />
+                  </button>
+
+                  {isOpen && (
+                    <div
+                      className={`absolute left-1/2 -translate-x-1/2 w-60 bg-slate-900/95 backdrop-blur-md border border-sky-400/60 rounded-2xl p-3 text-white shadow-2xl z-50 text-xs space-y-2 ${
+                        (cp.blueprint_y ?? 50) < 25 ? 'top-full mt-2' : 'bottom-full mb-2'
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <span className="inline-block text-[10px] bg-sky-500/20 text-sky-300 border border-sky-400/30 px-1.5 py-0.2 rounded font-semibold mb-1">
+                            หมุดพิกัด GPS
+                          </span>
+                          <h4 className="font-bold text-white text-xs leading-snug">{cp.name}</h4>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setActiveCustomPinId(null)}
+                          className="text-slate-400 hover:text-white p-0.5 cursor-pointer"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+
+                      <div className="text-[11px] font-mono text-sky-300 bg-slate-950/80 px-2 py-1 rounded-lg border border-slate-800">
+                        {cp.lat.toFixed(6)}, {cp.lng.toFixed(6)}
+                      </div>
+
+                      {cp.note && <p className="text-[11px] text-slate-300">{cp.note}</p>}
+                      {linkedBuilding && (
+                        <div className="text-[11px] text-amber-300">
+                          อาคาร: #{linkedBuilding.code} {linkedBuilding.name}
+                        </div>
+                      )}
+
+                      <div className="flex items-center justify-between gap-1.5 pt-1 border-t border-slate-800">
+                        <a
+                          href={`https://www.google.com/maps?q=${cp.lat},${cp.lng}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="flex items-center space-x-1 text-[11px] text-sky-300 hover:text-sky-200 underline"
+                        >
+                          <ExternalLink className="h-3 w-3" />
+                          <span>เปิด Maps</span>
+                        </a>
+                        <div className="flex items-center space-x-1">
+                          {onEditCustomPin && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setActiveCustomPinId(null);
+                                onEditCustomPin(cp);
+                              }}
+                              className="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 text-[11px] font-semibold flex items-center space-x-1 cursor-pointer"
+                            >
+                              <Edit3 className="h-3 w-3" />
+                              <span>แก้</span>
+                            </button>
+                          )}
+                          {onDeleteCustomPin && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setActiveCustomPinId(null);
+                                onDeleteCustomPin(cp.id);
+                              }}
+                              className="px-2 py-1 rounded-lg bg-rose-950/80 hover:bg-rose-900 text-rose-300 text-[11px] font-semibold flex items-center space-x-1 cursor-pointer"
+                            >
+                              <Trash2 className="h-3 w-3" />
+                              <span>ลบ</span>
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
         </div>
       </div>
@@ -261,6 +406,10 @@ export const CampusMap: React.FC<CampusMapProps> = ({
           <span className="flex items-center space-x-1.5">
             <span className="h-2.5 w-2.5 rounded-full bg-purple-900 inline-block" />
             <span>ยังไม่มีอุปกรณ์</span>
+          </span>
+          <span className="flex items-center space-x-1.5">
+            <span className="h-2.5 w-2.5 rounded-full bg-sky-500 inline-block" />
+            <span>หมุดพิกัด GPS</span>
           </span>
         </div>
       </div>
