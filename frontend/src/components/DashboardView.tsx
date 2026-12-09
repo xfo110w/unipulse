@@ -73,26 +73,19 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         <div className="absolute bottom-0 right-1/4 -mb-16 w-48 h-48 rounded-full bg-amber-500/10 blur-2xl pointer-events-none" />
 
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="flex items-start space-x-4">
-            <img 
-              src="/bru-logo.png" 
-              alt="BRU Emblem" 
-              className="h-16 w-auto hidden sm:block drop-shadow-lg object-contain shrink-0" 
-            />
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-xs bg-amber-100/90 text-amber-900 border border-amber-300/80 dark:bg-amber-400/15 dark:text-amber-300 dark:border-amber-400/35 font-semibold px-2.5 py-0.5 rounded-full">
-                  มหาวิทยาลัยราชภัฏบุรีรัมย์ • Buriram Rajabhat University
-                </span>
-                <span className="text-xs text-purple-800/80 dark:text-purple-300/70 font-mono">• เฝ้าระวังอัตโนมัติ 24/7</span>
-              </div>
-              <h1 className="text-xl md:text-2xl font-extrabold text-slate-900 dark:text-white mt-1.5 tracking-tight">
-                ระบบเฝ้าระวังและตรวจวัดสถานะโครงสร้างพื้นฐานดิจิทัล (BRU UniPulse)
-              </h1>
-              <p className="text-xs md:text-sm text-slate-600 dark:text-purple-200/80 mt-1 max-w-2xl">
-                ศูนย์คอมพิวเตอร์และเทคโนโลยีสารสนเทศ — ตรวจสอบการเชื่อมต่อสวิตช์เครือข่าย WiFi Access Point และระบบดิจิทัลประจำอาคาร 1 ถึง 110 แบบรวมศูนย์
-              </p>
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs bg-amber-100/90 text-amber-900 border border-amber-300/80 dark:bg-amber-400/15 dark:text-amber-300 dark:border-amber-400/35 font-semibold px-2.5 py-0.5 rounded-full">
+                มหาวิทยาลัยราชภัฏบุรีรัมย์ • Buriram Rajabhat University
+              </span>
+              <span className="text-xs text-purple-800/80 dark:text-purple-300/70 font-mono">• เฝ้าระวังอัตโนมัติ 24/7</span>
             </div>
+            <h1 className="text-xl md:text-2xl font-extrabold text-slate-900 dark:text-white mt-1.5 tracking-tight">
+              ระบบเฝ้าระวังและตรวจวัดสถานะโครงสร้างพื้นฐานดิจิทัล (BRU UniPulse)
+            </h1>
+            <p className="text-xs md:text-sm text-slate-600 dark:text-purple-200/80 mt-1 max-w-2xl">
+              ศูนย์คอมพิวเตอร์และเทคโนโลยีสารสนเทศ — ตรวจสอบการเชื่อมต่อสวิตช์เครือข่าย WiFi Access Point และระบบดิจิทัลประจำอาคาร 1 ถึง 110 แบบรวมศูนย์
+            </p>
           </div>
 
           <div className="flex items-center space-x-3 shrink-0 self-start md:self-auto">
