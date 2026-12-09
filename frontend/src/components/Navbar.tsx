@@ -1,6 +1,6 @@
 import React from 'react';
-import { Activity, Server, AlertTriangle, Building2, Sliders, RefreshCw, Sun, Moon, LogOut } from 'lucide-react';
-import { DashboardStats } from '../types';
+import { Activity, Server, AlertTriangle, Building2, Sliders, RefreshCw, LogOut, ShieldCheck } from 'lucide-react';
+import { DashboardStats, UserRole } from '../types';
 
 interface NavbarProps {
   currentTab: string;
@@ -14,6 +14,7 @@ interface NavbarProps {
   onToggleTheme?: () => void;
   onLogout?: () => void;
   currentUser?: string;
+  userRole?: UserRole;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -26,6 +27,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   isRefreshing,
   onLogout,
   currentUser,
+  userRole,
 }) => {
   const navItems = [
     { id: 'dashboard', label: 'ภาพรวม', en: 'Dashboard', icon: Activity },
@@ -33,6 +35,9 @@ export const Navbar: React.FC<NavbarProps> = ({
     { id: 'devices', label: 'อุปกรณ์', en: 'Devices', icon: Server, badge: stats?.total_devices },
     { id: 'incidents', label: 'เหตุการณ์', en: 'Incidents', icon: AlertTriangle, badge: stats?.open_incidents_count, alert: (stats?.open_incidents_count || 0) > 0 },
     { id: 'settings', label: 'ตั้งค่า & Telegram', icon: Sliders },
+    ...(userRole === 'SUPER_ADMIN'
+      ? [{ id: 'users', label: 'จัดการสิทธิ์ผู้ใช้', en: 'Users', icon: ShieldCheck }]
+      : []),
   ];
 
   return (
@@ -122,9 +127,22 @@ export const Navbar: React.FC<NavbarProps> = ({
 
             {/* Logged-in User Badge */}
             {currentUser && (
-              <span className="hidden md:inline-flex items-center space-x-1 text-xs text-purple-950 dark:text-amber-200 bg-purple-50 dark:bg-purple-950/60 border border-purple-200 dark:border-purple-800/60 px-2 py-1 rounded-lg font-mono">
+              <span className="hidden md:inline-flex items-center space-x-1.5 text-xs text-purple-950 dark:text-amber-200 bg-purple-50 dark:bg-purple-950/60 border border-purple-200 dark:border-purple-800/60 px-2.5 py-1 rounded-lg font-mono">
                 <span className="text-[11px]">👤</span>
                 <span className="font-semibold">{currentUser}</span>
+                {userRole && (
+                  <span
+                    className={`text-[10px] font-sans font-bold px-1.5 py-0.2 rounded ${
+                      userRole === 'SUPER_ADMIN'
+                        ? 'bg-purple-700 text-amber-200 dark:bg-amber-400/20 dark:text-amber-300'
+                        : userRole === 'ADMIN'
+                        ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300'
+                        : 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                    }`}
+                  >
+                    {userRole === 'SUPER_ADMIN' ? 'Super Admin' : userRole === 'ADMIN' ? 'Admin' : 'Viewer'}
+                  </span>
+                )}
               </span>
             )}
 

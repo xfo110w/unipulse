@@ -10,16 +10,26 @@ import { DeviceModal } from './components/DeviceModal';
 import { DeviceLogsModal } from './components/DeviceLogsModal';
 import { UserManualModal } from './components/UserManualModal';
 import { LoginView } from './components/LoginView';
-import { DashboardStats, Device, Building, Incident } from './types';
-import { api } from './api';
+import { UsersView } from './components/UsersView';
+import { DashboardStats, Device, Building, Incident, UserRole } from './types';
+import { api, getAuthToken } from './api';
 
 export function App() {
-  // Authentication state (Prototype Mock Login)
+  // Authentication state (BRU SSO + JWT)
   const [isLoggedIn, setIsLoggedIn] = useState<boolean>(() => {
-    return sessionStorage.getItem('unipulse_auth') === 'true' || localStorage.getItem('unipulse_auth') === 'true';
+    const hasAuth = sessionStorage.getItem('unipulse_auth') === 'true' || localStorage.getItem('unipulse_auth') === 'true';
+    return hasAuth && Boolean(getAuthToken());
   });
   const [currentUser, setCurrentUser] = useState<string>(() => {
     return sessionStorage.getItem('unipulse_user') || localStorage.getItem('unipulse_user') || 'admin';
+  });
+  const [currentSsoUsername, setCurrentSsoUsername] = useState<string>(() => {
+    return sessionStorage.getItem('unipulse_sso_user') || localStorage.getItem('unipulse_sso_user') || '';
+  });
+  const [currentUserRole, setCurrentUserRole] = useState<UserRole>(() => {
+    const saved = sessionStorage.getItem('unipulse_role') || localStorage.getItem('unipulse_role');
+    if (saved === 'SUPER_ADMIN' || saved === 'ADMIN' || saved === 'VIEWER') return saved;
+    return 'VIEWER';
   });
 
   const [currentTab, setCurrentTab] = useState<string>('dashboard');
@@ -58,30 +68,71 @@ export function App() {
 
   const toggleTheme = () => setIsDarkMode((prev) => !prev);
 
-  const handleLogin = (user: string, remember: boolean, token?: string) => {
+  const handleLogin = (
+    user: string,
+    remember: boolean,
+    token?: string,
+    role: UserRole = 'VIEWER',
+    ssoUsername?: string
+  ) => {
     const uname = user.trim() || 'admin';
+    const ssoUname = (ssoUsername || uname).trim().toLowerCase();
     setCurrentUser(uname);
+    setCurrentSsoUsername(ssoUname);
+    setCurrentUserRole(role);
     setIsLoggedIn(true);
-    if (remember) {
-      localStorage.setItem('unipulse_auth', 'true');
-      localStorage.setItem('unipulse_user', uname);
-      if (token) localStorage.setItem('unipulse_token', token);
-    } else {
-      sessionStorage.setItem('unipulse_auth', 'true');
-      sessionStorage.setItem('unipulse_user', uname);
-      if (token) sessionStorage.setItem('unipulse_token', token);
-    }
+    const storage = remember ? localStorage : sessionStorage;
+    const otherStorage = remember ? sessionStorage : localStorage;
+    otherStorage.removeItem('unipulse_auth');
+    otherStorage.removeItem('unipulse_user');
+    otherStorage.removeItem('unipulse_sso_user');
+    otherStorage.removeItem('unipulse_role');
+    otherStorage.removeItem('unipulse_token');
+
+    storage.setItem('unipulse_auth', 'true');
+    storage.setItem('unipulse_user', uname);
+    storage.setItem('unipulse_sso_user', ssoUname);
+    storage.setItem('unipulse_role', role);
+    if (token) storage.setItem('unipulse_token', token);
   };
 
-  const handleLogout = () => {
+  const handleLogout = useCallback(() => {
     setIsLoggedIn(false);
+    setCurrentTab('dashboard');
     sessionStorage.removeItem('unipulse_auth');
     sessionStorage.removeItem('unipulse_user');
+    sessionStorage.removeItem('unipulse_sso_user');
+    sessionStorage.removeItem('unipulse_role');
     sessionStorage.removeItem('unipulse_token');
     localStorage.removeItem('unipulse_auth');
     localStorage.removeItem('unipulse_user');
+    localStorage.removeItem('unipulse_sso_user');
+    localStorage.removeItem('unipulse_role');
     localStorage.removeItem('unipulse_token');
-  };
+  }, []);
+
+  useEffect(() => {
+    const onUnauthorized = () => handleLogout();
+    window.addEventListener('unipulse:unauthorized', onUnauthorized);
+    return () => window.removeEventListener('unipulse:unauthorized', onUnauthorized);
+  }, [handleLogout]);
+
+  // Verify token and sync latest role/display_name on session restore
+  useEffect(() => {
+    if (!isLoggedIn) return;
+    api
+      .getMe()
+      .then((me) => {
+        setCurrentUser(me.display_name || me.username);
+        setCurrentSsoUsername(me.username);
+        setCurrentUserRole(me.role);
+        const storage = localStorage.getItem('unipulse_auth') === 'true' ? localStorage : sessionStorage;
+        storage.setItem('unipulse_user', me.display_name || me.username);
+        storage.setItem('unipulse_sso_user', me.username);
+        storage.setItem('unipulse_role', me.role);
+      })
+      .catch(() => {});
+  }, [isLoggedIn]);
 
   // Load all initial data
   const fetchData = useCallback(async (isSilent = false) => {
@@ -189,6 +240,8 @@ export function App() {
     );
   }
 
+  const canEdit = currentUserRole === 'SUPER_ADMIN' || currentUserRole === 'ADMIN';
+
   return (
     <div className="min-h-screen bg-[#f8fafc] text-slate-800 dark:bg-[#0c0916] dark:text-slate-100 flex flex-col font-sans transition-colors duration-200 selection:bg-purple-600 selection:text-amber-200">
       {/* Navigation Bar */}
@@ -204,6 +257,7 @@ export function App() {
         onToggleTheme={toggleTheme}
         onLogout={handleLogout}
         currentUser={currentUser}
+        userRole={currentUserRole}
       />
 
       {/* Backend connection alert if error */}
@@ -221,6 +275,7 @@ export function App() {
             devices={devices}
             incidents={incidents}
             checkingIds={checkingIds}
+            canEdit={canEdit}
             onOpenAddModal={() => {
               setEditingDevice(null);
               setIsDeviceModalOpen(true);
@@ -239,6 +294,7 @@ export function App() {
           <CampusView
             buildings={buildings}
             devices={devices}
+            canEdit={canEdit}
             onCheckDevice={handleCheckDevice}
             onSelectDevice={(d) => setViewingLogsDevice(d)}
             onEditDevice={(device) => {
@@ -254,6 +310,7 @@ export function App() {
             devices={devices}
             buildings={buildings}
             checkingIds={checkingIds}
+            canEdit={canEdit}
             onOpenAddModal={() => {
               setEditingDevice(null);
               setIsDeviceModalOpen(true);
@@ -271,12 +328,17 @@ export function App() {
         {currentTab === 'incidents' && (
           <IncidentsView
             incidents={incidents}
+            canEdit={canEdit}
             onAcknowledge={handleAcknowledgeIncident}
             onResolve={handleResolveIncident}
           />
         )}
 
-        {currentTab === 'settings' && <SettingsView />}
+        {currentTab === 'settings' && <SettingsView canEdit={canEdit} />}
+
+        {currentTab === 'users' && currentUserRole === 'SUPER_ADMIN' && (
+          <UsersView currentSsoUsername={currentSsoUsername} />
+        )}
       </main>
 
       {/* Modals */}
@@ -293,6 +355,7 @@ export function App() {
 
       <DeviceLogsModal
         device={viewingLogsDevice}
+        canEdit={canEdit}
         onClose={() => setViewingLogsDevice(null)}
         onCheckDevice={handleCheckDevice}
         onEditDevice={(device) => {

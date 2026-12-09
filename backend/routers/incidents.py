@@ -5,6 +5,7 @@ from sqlalchemy import select, desc
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from backend.auth_utils import require_admin, require_viewer
 from backend.database import get_db
 from backend.models import Incident, Device
 from backend.schemas import IncidentRead, IncidentAcknowledge, IncidentResolve
@@ -15,7 +16,8 @@ router = APIRouter(prefix="/api/v1/incidents", tags=["Incidents"])
 async def list_incidents(
     status: Optional[str] = Query(None), # OPEN, ACKNOWLEDGED, RESOLVED
     limit: int = Query(50, le=200),
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
+    _=Depends(require_viewer),
 ):
     stmt = (
         select(Incident)
@@ -33,7 +35,7 @@ async def list_incidents(
     return result.scalars().all()
 
 @router.post("/{incident_id}/acknowledge", response_model=IncidentRead)
-async def acknowledge_incident(incident_id: int, payload: IncidentAcknowledge, db: AsyncSession = Depends(get_db)):
+async def acknowledge_incident(incident_id: int, payload: IncidentAcknowledge, db: AsyncSession = Depends(get_db), _=Depends(require_admin)):
     stmt = (
         select(Incident)
         .options(
@@ -54,7 +56,7 @@ async def acknowledge_incident(incident_id: int, payload: IncidentAcknowledge, d
     return incident
 
 @router.post("/{incident_id}/resolve", response_model=IncidentRead)
-async def resolve_incident(incident_id: int, payload: IncidentResolve, db: AsyncSession = Depends(get_db)):
+async def resolve_incident(incident_id: int, payload: IncidentResolve, db: AsyncSession = Depends(get_db), _=Depends(require_admin)):
     stmt = (
         select(Incident)
         .options(

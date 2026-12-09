@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Optional, List, Any, Dict
+from typing import Optional, List, Any, Dict, Literal
 from pydantic import BaseModel, Field, ConfigDict
 
 # Building Schemas
@@ -234,7 +234,9 @@ class MapLinkResolveResponse(BaseModel):
     resolved_url: Optional[str] = None
     source_type: str
 
-# Authentication Schemas (BRU SSO)
+# Authentication & User Access Control Schemas (BRU SSO + RBAC)
+UserRoleType = Literal["SUPER_ADMIN", "ADMIN", "VIEWER"]
+
 class LoginRequest(BaseModel):
     username: str
     password: str
@@ -243,5 +245,40 @@ class LoginResponse(BaseModel):
     success: bool
     message: str
     username: str
+    sso_username: Optional[str] = None
+    role: Optional[UserRoleType] = None
     token: Optional[str] = None
     data: Optional[Dict[str, Any]] = None
+
+class CurrentUserResponse(BaseModel):
+    username: str
+    display_name: str
+    role: UserRoleType
+    is_env_super_admin: bool = False
+
+class AuthorizedUserCreate(BaseModel):
+    username: str = Field(..., min_length=1, max_length=100)
+    display_name: Optional[str] = Field(None, max_length=150)
+    role: UserRoleType = "ADMIN"
+    note: Optional[str] = Field(None, max_length=255)
+    is_active: bool = True
+
+class AuthorizedUserUpdate(BaseModel):
+    display_name: Optional[str] = Field(None, max_length=150)
+    role: Optional[UserRoleType] = None
+    note: Optional[str] = Field(None, max_length=255)
+    is_active: Optional[bool] = None
+
+class AuthorizedUserRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    username: str
+    display_name: Optional[str] = None
+    role: str
+    note: Optional[str] = None
+    is_active: bool
+    added_by: Optional[str] = None
+    is_env_super_admin: bool = False
+    last_login_at: Optional[datetime] = None
+    created_at: datetime
+    updated_at: datetime

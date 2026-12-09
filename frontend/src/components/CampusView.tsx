@@ -13,6 +13,7 @@ import { CoordinatePinModal } from './CoordinatePinModal';
 interface CampusViewProps {
   buildings: Building[];
   devices: Device[];
+  canEdit?: boolean;
   onCheckDevice: (id: number) => void;
   onSelectDevice: (device: Device) => void;
   onEditDevice?: (device: Device) => void;
@@ -22,6 +23,7 @@ interface CampusViewProps {
 export const CampusView: React.FC<CampusViewProps> = ({
   buildings,
   devices,
+  canEdit = true,
   onCheckDevice,
   onSelectDevice,
   onEditDevice,
@@ -222,7 +224,7 @@ export const CampusView: React.FC<CampusViewProps> = ({
             )}
           </span>
 
-          {onEditDevice && (
+          {canEdit && onEditDevice && (
             <button
               onClick={() => onEditDevice(d)}
               className="p-1 rounded-md text-slate-400 hover:text-purple-700 dark:hover:text-amber-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
@@ -241,19 +243,21 @@ export const CampusView: React.FC<CampusViewProps> = ({
             <span className="hidden sm:inline">กราฟ</span>
           </button>
 
-          <button
-            onClick={() => handleManualCheck(d.id)}
-            disabled={isChecking}
-            className={`px-2 py-1 rounded text-[11px] font-medium transition flex items-center space-x-1 cursor-pointer border ${
-              isChecking
-                ? 'bg-purple-100 text-purple-900 border-purple-300 dark:bg-purple-900/60 dark:text-amber-300 dark:border-amber-400/40 cursor-not-allowed'
-                : 'bg-purple-50 hover:bg-purple-700 hover:text-white text-purple-800 border-purple-200 dark:bg-[#241747] dark:hover:bg-purple-700 dark:hover:text-white dark:text-purple-200 dark:border-purple-800/60'
-            }`}
-            title="ทดสอบ Ping ทันที"
-          >
-            <RefreshCw className={`h-3 w-3 ${isChecking ? 'animate-spin text-indigo-300' : 'text-emerald-400'}`} />
-            <span>{isChecking ? 'Ping...' : 'Ping'}</span>
-          </button>
+          {canEdit && (
+            <button
+              onClick={() => handleManualCheck(d.id)}
+              disabled={isChecking}
+              className={`px-2 py-1 rounded text-[11px] font-medium transition flex items-center space-x-1 cursor-pointer border ${
+                isChecking
+                  ? 'bg-purple-100 text-purple-900 border-purple-300 dark:bg-purple-900/60 dark:text-amber-300 dark:border-amber-400/40 cursor-not-allowed'
+                  : 'bg-purple-50 hover:bg-purple-700 hover:text-white text-purple-800 border-purple-200 dark:bg-[#241747] dark:hover:bg-purple-700 dark:hover:text-white dark:text-purple-200 dark:border-purple-800/60'
+              }`}
+              title="ทดสอบ Ping ทันที"
+            >
+              <RefreshCw className={`h-3 w-3 ${isChecking ? 'animate-spin text-indigo-300' : 'text-emerald-400'}`} />
+              <span>{isChecking ? 'Ping...' : 'Ping'}</span>
+            </button>
+          )}
         </div>
       </div>
     );
@@ -318,9 +322,9 @@ export const CampusView: React.FC<CampusViewProps> = ({
                 }, 50);
               }}
               onSwitchToGoogleMap={handleSwitchToGoogle}
-              onOpenCoordinateModal={() => handleOpenCoordinateModal(undefined, true)}
-              onEditCustomPin={handleEditCustomPin}
-              onDeleteCustomPin={handleDeleteCustomPin}
+              onOpenCoordinateModal={canEdit ? () => handleOpenCoordinateModal(undefined, true) : undefined}
+              onEditCustomPin={canEdit ? handleEditCustomPin : undefined}
+              onDeleteCustomPin={canEdit ? handleDeleteCustomPin : undefined}
             />
           )}
 
@@ -343,9 +347,9 @@ export const CampusView: React.FC<CampusViewProps> = ({
                 }, 50);
               }}
               onSwitchToBlueprint={handleSwitchToMap}
-              onOpenCoordinateModal={(prefill) => handleOpenCoordinateModal(prefill, false)}
-              onEditCustomPin={handleEditCustomPin}
-              onDeleteCustomPin={handleDeleteCustomPin}
+              onOpenCoordinateModal={canEdit ? (prefill) => handleOpenCoordinateModal(prefill, false) : undefined}
+              onEditCustomPin={canEdit ? handleEditCustomPin : undefined}
+              onDeleteCustomPin={canEdit ? handleDeleteCustomPin : undefined}
               onClearPreview={() => setPreviewCoord(null)}
             />
           )}

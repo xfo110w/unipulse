@@ -21,6 +21,7 @@ wheels/
 .installed.cfg
 *.egg
 .env
+.jwt_secret
 .venv
 venv/
 ENV/

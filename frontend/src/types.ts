@@ -1,3 +1,26 @@
+export type UserRole = 'SUPER_ADMIN' | 'ADMIN' | 'VIEWER';
+
+export interface AuthorizedUser {
+  id: number;
+  username: string;
+  display_name?: string | null;
+  role: UserRole | string;
+  note?: string | null;
+  is_active: boolean;
+  added_by?: string | null;
+  is_env_super_admin: boolean;
+  last_login_at?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CurrentUser {
+  username: string;
+  display_name: string;
+  role: UserRole;
+  is_env_super_admin: boolean;
+}
+
 export interface Room {
   id: number;
   building_id: number;

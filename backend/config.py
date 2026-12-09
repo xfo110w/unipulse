@@ -1,4 +1,5 @@
 import os
+import secrets
 from pathlib import Path
 from dotenv import load_dotenv
 
@@ -14,6 +15,8 @@ def _load_env_file() -> None:
         load_dotenv(example_env, override=True)
 
 _load_env_file()
+
+_CACHED_JWT_SECRET: str = ""
 
 class Settings:
     PROJECT_NAME: str = "Campus Equipment & Infrastructure Monitoring System"
@@ -54,14 +57,49 @@ class Settings:
     BRU_SSO_LOGIN_URL: str = os.getenv("BRU_SSO_LOGIN_URL", "https://sso.bru.ac.th/api/login")
 
     @property
-    def ALLOW_STUDENT_LOGIN(self) -> bool:
+    def BRU_SSO_VERIFY_SSL(self) -> bool:
         _load_env_file()
-        return os.getenv("ALLOW_STUDENT_LOGIN", "false").lower() in ("true", "1", "yes")
+        return os.getenv("BRU_SSO_VERIFY_SSL", "false").lower() in ("true", "1", "yes")
 
     @property
-    def ALLOWED_STUDENT_WHITELIST(self) -> str:
+    def SUPER_ADMIN_USERS(self) -> str:
         _load_env_file()
-        return os.getenv("ALLOWED_STUDENT_WHITELIST", "660112230046").strip()
+        return os.getenv("SUPER_ADMIN_USERS", "").strip()
+
+    @property
+    def JWT_EXPIRE_HOURS(self) -> int:
+        _load_env_file()
+        try:
+            return max(1, int(os.getenv("JWT_EXPIRE_HOURS", "24")))
+        except ValueError:
+            return 24
+
+    @property
+    def JWT_SECRET_KEY(self) -> str:
+        global _CACHED_JWT_SECRET
+        _load_env_file()
+        env_secret = os.getenv("JWT_SECRET_KEY", "").strip().strip("'\"")
+        if env_secret:
+            return env_secret
+        if _CACHED_JWT_SECRET:
+            return _CACHED_JWT_SECRET
+        secret_file = BASE_DIR / ".jwt_secret"
+        if secret_file.exists():
+            stored = secret_file.read_text(encoding="utf-8").strip()
+            if stored:
+                _CACHED_JWT_SECRET = stored
+                return _CACHED_JWT_SECRET
+        _CACHED_JWT_SECRET = secrets.token_hex(32)
+        try:
+            secret_file.write_text(_CACHED_JWT_SECRET, encoding="utf-8")
+        except Exception:
+            pass
+        return _CACHED_JWT_SECRET
+
+    @property
+    def AGENT_API_KEY(self) -> str:
+        _load_env_file()
+        return os.getenv("AGENT_API_KEY", "").strip().strip("'\"")
 
     @property
     def BRU_SSO_API_KEY(self) -> str:

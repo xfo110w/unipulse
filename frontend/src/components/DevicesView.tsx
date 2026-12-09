@@ -9,6 +9,7 @@ interface DevicesViewProps {
   devices: Device[];
   buildings: Building[];
   checkingIds?: number[];
+  canEdit?: boolean;
   onOpenAddModal: () => void;
   onEditDevice: (device: Device) => void;
   onDeleteDevice: (id: number) => void;
@@ -20,6 +21,7 @@ export const DevicesView: React.FC<DevicesViewProps> = ({
   devices,
   buildings,
   checkingIds,
+  canEdit = true,
   onOpenAddModal,
   onEditDevice,
   onDeleteDevice,
@@ -111,13 +113,15 @@ export const DevicesView: React.FC<DevicesViewProps> = ({
             <Download className="h-4 w-4 text-purple-700 dark:text-amber-400" />
             <span>Export CSV</span>
           </button>
-          <button
-            onClick={onOpenAddModal}
-            className="flex items-center space-x-2 bg-gradient-to-r from-purple-700 to-purple-800 hover:from-purple-800 text-amber-200 border border-purple-600 px-4 py-2 rounded-xl text-sm font-medium transition shadow-md dark:shadow-purple-950/40 cursor-pointer"
-          >
-            <Plus className="h-4 w-4 text-amber-300" />
-            <span>เพิ่มอุปกรณ์ (Add Device)</span>
-          </button>
+          {canEdit && (
+            <button
+              onClick={onOpenAddModal}
+              className="flex items-center space-x-2 bg-gradient-to-r from-purple-700 to-purple-800 hover:from-purple-800 text-amber-200 border border-purple-600 px-4 py-2 rounded-xl text-sm font-medium transition shadow-md dark:shadow-purple-950/40 cursor-pointer"
+            >
+              <Plus className="h-4 w-4 text-amber-300" />
+              <span>เพิ่มอุปกรณ์ (Add Device)</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -344,7 +348,7 @@ export const DevicesView: React.FC<DevicesViewProps> = ({
                       <td className="px-4 py-4 text-right">
                         <div className="flex items-center justify-end space-x-1.5">
                           {/* Ping Check Button */}
-                          {(() => {
+                          {canEdit && (() => {
                             const isChecking = checkingIds?.includes(device.id);
                             return (
                               <button
@@ -371,23 +375,27 @@ export const DevicesView: React.FC<DevicesViewProps> = ({
                             <TrendingUp className="h-3.5 w-3.5 text-purple-700 dark:text-sky-400" />
                           </button>
 
-                          {/* Edit Button */}
-                          <button
-                            onClick={() => onEditDevice(device)}
-                            title="แก้ไขข้อมูล (Edit)"
-                            className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 border border-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-300 dark:hover:text-white dark:border-slate-700 transition cursor-pointer"
-                          >
-                            <Edit3 className="h-3.5 w-3.5" />
-                          </button>
+                          {canEdit && (
+                            <>
+                              {/* Edit Button */}
+                              <button
+                                onClick={() => onEditDevice(device)}
+                                title="แก้ไขข้อมูล (Edit)"
+                                className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 border border-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-300 dark:hover:text-white dark:border-slate-700 transition cursor-pointer"
+                              >
+                                <Edit3 className="h-3.5 w-3.5" />
+                              </button>
 
-                          {/* Delete Button */}
-                          <button
-                            onClick={() => onDeleteDevice(device.id)}
-                            title="ลบอุปกรณ์ (Delete)"
-                            className="p-1.5 rounded-lg bg-slate-100 hover:bg-rose-50 text-slate-500 hover:text-rose-600 border border-slate-200 dark:bg-slate-800 dark:hover:bg-rose-600/30 dark:text-slate-400 dark:hover:text-rose-300 dark:border-slate-700 transition cursor-pointer"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
+                              {/* Delete Button */}
+                              <button
+                                onClick={() => onDeleteDevice(device.id)}
+                                title="ลบอุปกรณ์ (Delete)"
+                                className="p-1.5 rounded-lg bg-slate-100 hover:bg-rose-50 text-slate-500 hover:text-rose-600 border border-slate-200 dark:bg-slate-800 dark:hover:bg-rose-600/30 dark:text-slate-400 dark:hover:text-rose-300 dark:border-slate-700 transition cursor-pointer"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            </>
+                          )}
                         </div>
                       </td>
                     </tr>

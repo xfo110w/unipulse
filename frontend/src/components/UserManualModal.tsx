@@ -389,10 +389,11 @@ export const UserManualModal: React.FC<UserManualModalProps> = ({ isOpen, onClos
 
                 <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50 space-y-2">
                   <h4 className="font-bold text-slate-900 dark:text-white text-xs sm:text-sm">
-                    🔐 2. การเข้าสู่ระบบ BRU SSO & แถบควบคุมด้านบน
+                    🔐 2. การเข้าสู่ระบบ BRU SSO, สิทธิ์ Super Admin & แถบควบคุมด้านบน
                   </h4>
                   <ul className="text-xs space-y-1.5 text-slate-600 dark:text-slate-300 list-disc list-inside">
-                    <li><strong>เข้าสู่ระบบด้วย BRU SSO:</strong> รองรับบัญชีอาจารย์และเจ้าหน้าที่/บุคลากร มหาวิทยาลัยราชภัฏบุรีรัมย์</li>
+                    <li><strong>เข้าสู่ระบบด้วย BRU SSO (Strict Allowlist):</strong> ใช้บัญชี BRU SSO เฉพาะผู้ที่กำหนดใน <code>SUPER_ADMIN_USERS</code> (ไฟล์ <code>.env</code>) หรือผู้ที่ได้รับสิทธิ์จาก Super Admin เท่านั้น</li>
+                    <li><strong>การจัดการสิทธิ์ผู้ใช้ (Super Admin):</strong> บัญชี <code>SUPER_ADMIN</code> จะเห็นเมนู <strong>จัดการสิทธิ์ผู้ใช้</strong> สำหรับเพิ่ม/ลบ/ระงับสิทธิ์ และกำหนดบทบาท (<code>SUPER_ADMIN</code>, <code>ADMIN</code>, <code>VIEWER</code>)</li>
                     <li><strong>อัปเดตข้อมูลอัตโนมัติ (Auto 15s / Manual):</strong> แถบด้านบนจะรีเฟรชข้อมูลทุก 15 วินาที สามารถคลิกสลับเป็นโหมด <code>Manual</code> หรือกดปุ่มรีเฟรชทันทีได้</li>
                     <li><strong>โหมดสว่าง / โหมดมืด (Light / Dark Mode):</strong> กดปุ่มรูปพระอาทิตย์/พระจันทร์ที่มุมขวาล่างเพื่อสลับธีมหน้าจอตามความถนัด</li>
                   </ul>

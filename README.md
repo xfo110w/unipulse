@@ -26,7 +26,7 @@
 - 📖 **คู่มือการใช้งานระบบในตัว (Built-in User Manual)**: มีปุ่มเปิดคู่มือการใช้งานที่ Footer ด้านล่างสุด แสดงคำแนะนำการใช้งานอย่างละเอียดใน 4 หมวดหลัก (ภาพรวม, ผังอาคาร, อุปกรณ์, เหตุการณ์) ล็อกขนาดหน้าต่างคงที่พร้อมรองรับการเลื่อนอ่านด้วยลูกกลิ้งเมาส์
 - ⚡ **เสถียรบน Windows & Linux พร้อมตัวจำลอง (Cross-Platform Engine & Simulator)**: ระบบ Ping ทำงานผ่าน Background Thread Pool ที่เข้ากันได้กับ Windows ทุกรุ่น ทุกภาษา (ไม่ติดปัญหา Event Loop บน Windows) พร้อมสคริปต์ `mock_devices.py` และ `mock_switch.py` (รองรับทั้ง SNMP v2c และ v3) สำหรับทดสอบ
 - 🛡️ **ระบบตรวจสอบและรองรับ IP ครอบคลุม (Flexible IP Support & Simulator Mode)**: ตรวจสอบความถูกต้องของรูปแบบ IP Address และ Hostname โดยรองรับทั้งวงเครือข่ายภายในมหาวิทยาลัย (เช่น `10.153.0.0/16`), วงเครือข่ายภายนอก (Public IP) พร้อมแยกโหมดอุปกรณ์จำลอง (`127.0.0.1`) ไว้อย่างชัดเจน
-- 🔐 **ระบบเข้าสู่ระบบกลาง BRU SSO (Buriram Rajabhat University Single Sign-On)**: ยืนยันตัวตนผ่าน API กลางของมหาวิทยาลัยราชภัฏบุรีรัมย์ (`POST https://sso.bru.ac.th/api/login`) พร้อมระบบคัดกรองสิทธิ์ (RBAC) อนุญาตเฉพาะอาจารย์และเจ้าหน้าที่/บุคลากร พร้อมระบบ Whitelist สำหรับบัญชีทดสอบ โดยไม่เก็บรหัสผ่านลงฐานข้อมูลท้องถิ่น ปลอดภัยสูงสุด
+- 🔐 **ระบบเข้าสู่ระบบกลาง BRU SSO พร้อม Super Admin & Strict Allowlist (RBAC + JWT)**: ยืนยันตัวตนผ่าน API กลางของมหาวิทยาลัยราชภัฏบุรีรัมย์ (`POST https://sso.bru.ac.th/api/login`) แบบ **Strict Allowlist** อนุญาตเฉพาะบัญชีที่กำหนดไว้ใน `SUPER_ADMIN_USERS` (`.env`) หรือผู้ที่ Super Admin เพิ่มสิทธิ์ในระบบเท่านั้น พร้อมออก Signed JWT Token คุมสิทธิ์ทั้งหน้าเว็บและ API หลังบ้าน (3 ระดับ: `SUPER_ADMIN`, `ADMIN`, `VIEWER`) โดยไม่เก็บรหัสผ่านลงฐานข้อมูลท้องถิ่น
 - 📲 **แจ้งเตือนทันทีผ่าน Telegram Bot**: แจ้งเตือนเข้ากลุ่มช่างเทคนิคทันทีเมื่ออุปกรณ์ดับ (OFFLINE) และแจ้งเมื่อกู้คืนกลับมา (RECOVERED) แบบ Asynchronous ไม่ทำให้ระบบหน่วง
 
 ---
@@ -140,21 +140,38 @@ flowchart TD
   4. **เหตุการณ์ (Incidents):** วงจรชีวิตของ Incident เมื่ออุปกรณ์ดับ การรับเรื่อง (Acknowledge) และการบันทึกผลกู้คืน
 - ล็อกขนาดหน้าต่างคงที่ ไม่เด้งขยายตามปริมาณข้อความ พร้อมรองรับการเลื่อนอ่านด้วยลูกกลิ้งเมาส์ (Mouse Wheel) ได้อย่างลื่นไหล
 
-### 10. ระบบเข้าสู่ระบบกลาง BRU SSO (Buriram Rajabhat University Single Sign-On)
-- **เชื่อมต่อ API กลางของมหาวิทยาลัย:** เชื่อมต่อกับ `https://sso.bru.ac.th/api/login` ผ่าน Backend Proxy `/api/v1/auth/login` ตรวจสอบสถานะบัญชีกับฐานข้อมูลกลางของมหาวิทยาลัยราชภัฏบุรีรัมย์โดยตรง
-- **ระบบคัดกรองสิทธิ์ตามบทบาท (Role-Based Access Control - RBAC):**
-  - **อนุญาตอาจารย์และบุคลากร:** ตรวจสอบจากคุณสมบัติ `staff_id`, `departmentid`, `masterdepartmentid` หรือบทบาท Staff จาก SSO หากตรงเงื่อนไขจะอนุญาตให้เข้าสู่ระบบและนำชื่อ-นามสกุลไปแสดงบนแถบเมนูด้านบน
-  - **บล็อกบัญชีนักศึกษาทั่วไป:** จำกัดสิทธิ์การดูแลและแก้ไขโครงสร้างพื้นฐานเครือข่าย ป้องกันบัญชีนักศึกษาทั่วไปเข้าถึงหน้าบริหารจัดการระบบ (ส่งคืน HTTP 403 Forbidden พร้อมแจ้งเตือนชัดเจน)
-  - **ระบบ Whitelist สำหรับผู้ทดสอบ:** รองรับการกำหนดรายชื่อรหัสนักศึกษาที่ได้รับอนุญาตให้ทดสอบระบบล่วงหน้า (เช่น รหัสผู้ทดสอบ `660112230046`) ผ่านตัวแปร `ALLOWED_STUDENT_WHITELIST` ในไฟล์ `.env`
-- **ความปลอดภัยระดับสูงและการป้องกันข้อมูลรั่วไหล (Zero Credential Leakage):**
-  - กุญแจ `BRU_SSO_API_KEY` ถูกเก็บไว้ในไฟล์ `.env` บน Backend เท่านั้น และมีระบบ `.gitignore` ป้องกันไม่ให้หลุดขึ้น Git Repository
-  - หน้าต่าง Frontend ไม่รู้จัก API Key และไม่มีการบันทึกรหัสผ่านของผู้ใช้งานลงฐานข้อมูล UniPulse เพื่อความปลอดภัยตามมาตรฐาน PDPA
+### 10. ระบบเข้าสู่ระบบกลาง BRU SSO, Super Admin และควบคุมสิทธิ์ (Strict Allowlist & JWT RBAC)
+- **ใช้บัญชี BRU SSO อย่างเดียว + Strict Allowlist:** ยืนยันตัวตนผ่าน `https://sso.bru.ac.th/api/login` โดย **อนุญาตให้เข้าใช้งานเฉพาะบัญชีที่อยู่ใน `SUPER_ADMIN_USERS` (`.env`) หรือบัญชีที่ Super Admin เพิ่มชื่อไว้ในระบบ (`authorized_users`) และมีสถานะอนุญาตเท่านั้น** (บัญชีอื่นจะถูกปฏิเสธด้วย HTTP `403 Forbidden`)
+- **หน้าจัดการสิทธิ์ผู้ใช้สำหรับ Super Admin (`จัดการสิทธิ์ผู้ใช้`):**
+  - เพิ่ม/ลบ/แก้ไขชื่อและหมายเหตุของผู้มีสิทธิ์เข้าใช้งานด้วย Username ของ BRU SSO
+  - ปรับเปลี่ยนระดับสิทธิ์ (`SUPER_ADMIN`, `ADMIN`, `VIEWER`) และกดระงับสิทธิ์ (`Suspend`) หรือเปิดสิทธิ์ได้ทันทีแบบ Real-time
+  - ป้องกันไม่ให้ลบ ลดสิทธิ์ หรือระงับบัญชีตั้งต้นจาก `.env` และบัญชีของตนเอง
+- **Signed JWT Token & API Protection:** ออก HS256 JWT Token หลังเข้าสู่ระบบ และบังคับตรวจสอบ Token + Role บน Backend Router ทุกตัว (`devices`, `locations`, `incidents`, `stats`, `settings`, `auth/users`) โดยตรวจสอบสิทธิ์สดจากฐานข้อมูลทุก Request (ระงับสิทธิ์แล้วมีผลทันที) และไม่มีการเก็บรหัสผ่านไว้ในฐานข้อมูลท้องถิ่น
+
+#### ตารางเปรียบเทียบความต่างของทั้ง 3 ระดับสิทธิ์ (Role Comparison)
+
+| ความสามารถ / สิทธิ์การใช้งาน | `SUPER_ADMIN` | `ADMIN` | `VIEWER` |
+| :--- | :---: | :---: | :---: |
+| ดู Dashboard, ผังอาคาร, รายการอุปกรณ์, กราฟ/Logs, Export CSV | ✅ | ✅ | ✅ |
+| เพิ่ม / แก้ไข / ลบอุปกรณ์ และสั่งตรวจสถานะ (`Ping` / `SNMP`) ทันที | ✅ | ✅ | ❌ |
+| ปักหมุด / แก้ไข / ลบหมุด GPS และแปลงลิงก์ Google Maps | ✅ | ✅ | ❌ |
+| รับเรื่อง (`Acknowledge`) และปิดเคส (`Resolve`) เหตุการณ์ขัดข้อง | ✅ | ✅ | ❌ |
+| ทดสอบส่งข้อความแจ้งเตือน Telegram | ✅ | ✅ | ❌ |
+| **จัดการผู้มีสิทธิ์เข้าระบบ (เพิ่ม/ลบ/ระงับ/เปลี่ยน Role ผู้ใช้)** | ✅ | ❌ | ❌ |
 
 ---
 
 ## 📝 บันทึกการปรับปรุงล่าสุด (Changelog)
 
-### เวอร์ชันอัปเดตล่าสุด (3 ธันวาคม 2569)
+### เวอร์ชันอัปเดตล่าสุด (9 ธันวาคม 2569)
+- 🛡️ **เพิ่มระบบ Super Admin และควบคุมสิทธิ์แบบ Strict Allowlist (BRU SSO + JWT RBAC):**
+  - เพิ่มตาราง `authorized_users` (`backend/models.py`) และโมดูล HS256 JWT + Role Dependency (`backend/auth_utils.py`) สำหรับตรวจสอบสิทธิ์ทุก API Router
+  - กำหนด Super Admin ตั้งต้นผ่าน `SUPER_ADMIN_USERS` ในไฟล์ `.env` พร้อมซิงค์เข้าฐานข้อมูลอัตโนมัติตอนเริ่มต้นระบบ
+  - ปรับ `POST /api/v1/auth/login` เป็น **Strict Allowlist** เข้าใช้งานได้เฉพาะบัญชีที่อยู่ใน `SUPER_ADMIN_USERS` หรือได้รับสิทธิ์จาก Super Admin เท่านั้น และนำบัญชี Whitelist แบบ Hardcode ออก
+  - เพิ่มหน้า **จัดการสิทธิ์ผู้ใช้ (`UsersView.tsx`)** เฉพาะ `SUPER_ADMIN` สำหรับเพิ่ม/ลบ/แก้ไข/ระงับสิทธิ์ และกำหนดบทบาท 3 ระดับ (`SUPER_ADMIN`, `ADMIN`, `VIEWER`)
+  - ปรับ Frontend ทุกหน้า (`App.tsx`, `Navbar.tsx`, `api.ts` และหน้า View ต่างๆ) ให้แนบ Bearer Token และแสดงปุ่ม/เมนูตามระดับสิทธิ์ของผู้ใช้งาน
+
+### เวอร์ชัน (3 ธันวาคม 2569)
 - 🗺️ **อัปเดตผังแม่บทใหม่ "ผังมหาวิทยาลัยรวม ปี2570" & หมุดถาวร 130 จุดทั้ง 2 แผนที่:**
   - แทนที่ภาพผังแม่บทใหม่ (`frontend/public/campus-map.jpg`) และจัดเก็บหมุดอาคารทั้ง **130 จุด** แบบถาวรใน `frontend/src/data/campusMapPins.ts` และ `frontend/src/data/googleMapPins.ts` ให้ตรงกันครบทุกจุด
   - ปรับฝั่ง Google Maps (`GoogleCampusMap.tsx`) ให้ใช้หมุดถาวรเป็นหลักแทนระบบปักเองเดิม และเปิดให้เลื่อนดูแผนที่ได้อิสระ
@@ -243,14 +260,44 @@ flowchart TD
 pip install -r backend/requirements.txt
 ```
 
-### 2. ตั้งค่าไฟล์สภาพแวดล้อม (`.env`)
+### 2. ตั้งค่าไฟล์สภาพแวดล้อม (`.env`) — Super Admin, BRU SSO และ Telegram
 คัดลอกไฟล์ `.env.example` เป็น `.env`:
 ```powershell
 copy .env.example .env
 ```
-*(กำหนดการตั้งค่าสำคัญในไฟล์ `.env`:)*
-- **BRU SSO Login:** ระบุ `BRU_SSO_API_KEY` สำหรับเชื่อมต่อระบบยืนยันตัวตนกลาง มรภ.บุรีรัมย์ (`https://sso.bru.ac.th/api/login`) พร้อมกำหนด `ALLOW_STUDENT_LOGIN=false` (อนุญาตเฉพาะอาจารย์/บุคลากร) และ `ALLOWED_STUDENT_WHITELIST=660112230046` สำหรับบัญชีผู้ทดสอบ
-- **Telegram Alert:** ระบุ `TELEGRAM_BOT_TOKEN` และ `TELEGRAM_CHAT_ID` หากต้องการรับการแจ้งเตือนอุปกรณ์ขัดข้องเข้ากลุ่ม Telegram ทันที (หรือตั้งค่าผ่านหน้าเว็บ)
+
+เปิดไฟล์ `.env` แล้วตั้งค่าในส่วนสำคัญดังนี้ *(ห้ามนำ API Key / Token จริงขึ้น Git)*:
+
+#### 🔐 ก. ตั้งค่า Super Admin และ BRU SSO
+```env
+# --- BRU SSO Authentication ---
+BRU_SSO_API_KEY=your_bru_sso_api_key_here
+BRU_SSO_LOGIN_URL=https://sso.bru.ac.th/api/login
+BRU_SSO_VERIFY_SSL=false
+
+# --- Super Admin & Access Control (Strict Allowlist) ---
+# ใส่ชื่อผู้ใช้ BRU SSO ของ Super Admin ตั้งต้น (คั่นหลายคนด้วยจุลภาค ,)
+SUPER_ADMIN_USERS=your_bru_sso_username
+JWT_SECRET_KEY=
+JWT_EXPIRE_HOURS=24
+AGENT_API_KEY=
+```
+**ขั้นตอนการเพิ่มสิทธิ์ผู้ใช้งานโดย Super Admin:**
+1. กำหนดชื่อผู้ใช้ BRU SSO ของผู้ดูแลระบบตั้งต้นใน `SUPER_ADMIN_USERS` (เช่น `user1,user2`)
+2. ส่วน `JWT_SECRET_KEY` สามารถ **เว้นว่างไว้ได้** (ระบบจะสุ่มสร้างและบันทึกไว้ใน `.jwt_secret` ให้อัตโนมัติ) และ `AGENT_API_KEY` เว้นว่างไว้หากใช้ `lab_pc_agent.py` แบบปกติ
+3. หลังเปิดเซิร์ฟเวอร์ ให้เข้าสู่ระบบด้วยบัญชีที่ตั้งไว้ใน `SUPER_ADMIN_USERS`
+4. กดไปที่แท็บ **"จัดการสิทธิ์ผู้ใช้ (Users)"** เพื่อเพิ่มชื่อผู้ใช้ BRU SSO คนอื่นๆ และกำหนดบทบาท (`SUPER_ADMIN`, `ADMIN`, `VIEWER`) หรือกดระงับสิทธิ์/เปิดใช้งานได้ทันที
+
+#### 📲 ข. ตั้งค่าแจ้งเตือนผ่าน Telegram Bot
+```env
+# --- Telegram Notification Settings ---
+TELEGRAM_BOT_TOKEN=your_telegram_bot_token_here
+TELEGRAM_CHAT_ID=your_telegram_chat_id_here
+```
+**ขั้นตอนการเตรียมค่า Telegram:**
+1. **สร้างบอท:** เปิด Telegram ค้นหา `@BotFather` แล้วพิมพ์คำสั่ง `/newbot` เพื่อรับค่า **Bot Token** มาใส่ใน `TELEGRAM_BOT_TOKEN`
+2. **หา Chat ID / Group ID:** ส่งข้อความทักทายบอทที่สร้างไว้ (หรือดึงบอทเข้ากลุ่มช่างเทคนิค) จากนั้นเช็ค ID ผ่าน `@userinfobot` หรือ `@RawDataBot` แล้วนำมาใส่ใน `TELEGRAM_CHAT_ID`
+3. **ทดสอบการแจ้งเตือน:** รีสตาร์ตเซิร์ฟเวอร์ แล้วเข้าสู่ระบบในฐานะ `SUPER_ADMIN` หรือ `ADMIN` ไปที่แท็บ **"ตั้งค่า & Telegram"** แล้วกดปุ่ม **"ทดสอบส่งการแจ้งเตือน Telegram"**
 
 ### 3. ติดตั้งและ Build Frontend
 ```bash
@@ -262,9 +309,9 @@ cd ..
 
 ### 4. เริ่มต้นเซิร์ฟเวอร์ UniPulse
 ```powershell
-python -m uvicorn backend.main:app --port 8000 --reload
+python -m uvicorn backend.main:app --host 0.0.0.0 --port 8000 --reload
 ```
-เปิดเบราว์เซอร์ไปที่: **`http://localhost:8000`** *(ระบบจะสร้างฐานข้อมูลและอาคาร 1–23 ให้อัตโนมัติในการรันครั้งแรก)*
+เปิดเบราว์เซอร์ไปที่: **`http://127.0.0.1:8000`** *(ระบบจะสร้างฐานข้อมูลและอาคาร 1–110 ให้อัตโนมัติในการรันครั้งแรก)*
 
 ### คำสั่งจัดการฐานข้อมูลเพิ่มเติม (Database Utilities)
 - **เติมอาคาร 1–23 ในฐานข้อมูลเดิม:** `python seed_buildings.py`
@@ -326,8 +373,9 @@ unipulse/
 ├── backend/
 │   ├── main.py                  # FastAPI entrypoint, Lifespan auto-seeding & SPA serving
 │   ├── config.py                # Environment configuration & defaults
+│   ├── auth_utils.py            # HS256 JWT token utilities, Strict Allowlist & RBAC dependencies
 │   ├── database.py              # SQLAlchemy async engine & session
-│   ├── models.py                # Building, Room, Device, HealthLog, Incident, CustomPin models
+│   ├── models.py                # Building, Room, Device, HealthLog, Incident, CustomPin, AuthorizedUser models
 │   ├── schemas.py               # Pydantic v2 schemas
 │   ├── init_defaults.py         # Auto-seed อาคาร 1–110 เมื่อเริ่มต้นระบบด้วยฐานข้อมูลว่าง
 │   ├── seed_data.py             # Seed demo university buildings, devices & incidents
@@ -338,7 +386,7 @@ unipulse/
 │   ├── alerts/
 │   │   └── telegram_notify.py   # Asynchronous Telegram Bot notification dispatcher
 │   └── routers/
-│       ├── auth.py              # Authentication router เชื่อมต่อ BRU SSO (/api/v1/auth/login) พร้อมตรวจสิทธิ์ RBAC
+│       ├── auth.py              # BRU SSO login, JWT /me & Super Admin user management (/api/v1/auth/*)
 │       ├── devices.py           # Device CRUD, manual ping, telemetry, logs & incidents
 │       ├── locations.py         # Campus buildings, custom GPS pins & Google Maps link resolver
 │       ├── incidents.py         # Incident acknowledge & resolution
@@ -364,7 +412,8 @@ unipulse/
 │   │   │   ├── IncidentsView.tsx    # จัดการเหตุการณ์ขัดข้องและบันทึกผลแก้ไข
 │   │   │   ├── Navbar.tsx           # แถบนำทางหลักและตัวแจ้งเตือนสถานะ
 │   │   │   ├── SettingsView.tsx     # ตั้งค่าเวลาตรวจสอบและเชื่อมต่อ Telegram Bot
-│   │   │   ├── UserManualModal.tsx  # หน้าต่างคู่มือการใช้งานระบบ (4 หมวดหมู่หลัก)
+│   │   │   ├── UserManualModal.tsx  # หน้าต่างคู่มือการใช้งานระบบ (5 หมวดหมู่หลัก)
+│   │   │   ├── UsersView.tsx        # หน้าจัดการผู้มีสิทธิ์เข้าระบบสำหรับ Super Admin
 │   │   │   └── LoginView.tsx        # หน้าจอเข้าสู่ระบบ BRU SSO (Buriram Rajabhat University Single Sign-On)
 │   │   ├── utils/
 │   │   │   ├── date.ts              # จัดรูปแบบวันเวลาไทย (GMT+7) และคำนวณระยะเวลา

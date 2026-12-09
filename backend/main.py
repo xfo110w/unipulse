@@ -6,9 +6,10 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
 
 from backend.config import settings
-from backend.database import engine, Base
+from backend.database import AsyncSessionLocal, engine, Base
 from backend.monitor.scheduler import start_scheduler, stop_scheduler
 from backend.routers import devices, locations, incidents, stats, settings as settings_router, auth
+from backend.routers.auth import ensure_env_super_admins_synced
 from backend.init_defaults import ensure_default_buildings
 
 @asynccontextmanager
@@ -36,6 +37,10 @@ async def lifespan(app: FastAPI):
                 await conn.execute(text(f"ALTER TABLE devices ADD COLUMN {col_name} {col_sql}"))
             except Exception:
                 pass
+
+    # Sync initial SUPER_ADMIN_USERS from .env into authorized_users
+    async with AsyncSessionLocal() as session:
+        await ensure_env_super_admins_synced(session)
         
     # Start background scheduler
     start_scheduler()

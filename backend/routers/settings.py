@@ -1,11 +1,12 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
+from backend.auth_utils import require_admin, require_viewer
 from backend.config import settings
 from backend.alerts.telegram_notify import send_telegram_message
 
 router = APIRouter(prefix="/api/v1/settings", tags=["Settings"])
 
 @router.get("/notifications")
-async def get_notification_config():
+async def get_notification_config(_=Depends(require_viewer)):
     """
     Returns current Telegram notification configuration status loaded from .env.
     Tokens and IDs are configured via .env file only (not via web forms).
@@ -37,7 +38,7 @@ async def get_notification_config():
     }
 
 @router.post("/test-notification")
-async def test_notification():
+async def test_notification(_=Depends(require_admin)):
     """
     Sends a test notification via Telegram Bot using TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID from .env.
     """

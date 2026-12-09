@@ -18,3 +18,11 @@ services:
       # Telegram Notification
       - TELEGRAM_BOT_TOKEN=${TELEGRAM_BOT_TOKEN:-}
       - TELEGRAM_CHAT_ID=${TELEGRAM_CHAT_ID:-}
+      # BRU SSO & Super Admin Access Control
+      - BRU_SSO_API_KEY=${BRU_SSO_API_KEY:-}
+      - BRU_SSO_LOGIN_URL=${BRU_SSO_LOGIN_URL:-https://sso.bru.ac.th/api/login}
+      - BRU_SSO_VERIFY_SSL=${BRU_SSO_VERIFY_SSL:-false}
+      - SUPER_ADMIN_USERS=${SUPER_ADMIN_USERS:-}
+      - JWT_SECRET_KEY=${JWT_SECRET_KEY:-}
+      - JWT_EXPIRE_HOURS=${JWT_EXPIRE_HOURS:-24}
+      - AGENT_API_KEY=${AGENT_API_KEY:-}

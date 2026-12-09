@@ -5,12 +5,14 @@ import { formatThaiDateTime, formatThaiTime, formatDuration } from '../utils/dat
 
 interface IncidentsViewProps {
   incidents: Incident[];
+  canEdit?: boolean;
   onAcknowledge: (id: number, name: string) => void;
   onResolve: (id: number, note: string) => void;
 }
 
 export const IncidentsView: React.FC<IncidentsViewProps> = ({
   incidents,
+  canEdit = true,
   onAcknowledge,
   onResolve,
 }) => {
@@ -189,24 +191,26 @@ export const IncidentsView: React.FC<IncidentsViewProps> = ({
                   </div>
 
                   {/* Right: Action Buttons */}
-                  <div className="flex items-center space-x-2 shrink-0">
-                    {isOpen && (
-                      <button
-                        onClick={() => setAckModalId(inc.id)}
-                        className="bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold px-3.5 py-2 rounded-xl transition shadow cursor-pointer"
-                      >
-                        รับเรื่อง (Acknowledge)
-                      </button>
-                    )}
-                    {!isResolved && (
-                      <button
-                        onClick={() => setResolveModalId(inc.id)}
-                        className="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold px-3.5 py-2 rounded-xl transition shadow cursor-pointer"
-                      >
-                        บันทึกการแก้ไข (Resolve)
-                      </button>
-                    )}
-                  </div>
+                  {canEdit && (
+                    <div className="flex items-center space-x-2 shrink-0">
+                      {isOpen && (
+                        <button
+                          onClick={() => setAckModalId(inc.id)}
+                          className="bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold px-3.5 py-2 rounded-xl transition shadow cursor-pointer"
+                        >
+                          รับเรื่อง (Acknowledge)
+                        </button>
+                      )}
+                      {!isResolved && (
+                        <button
+                          onClick={() => setResolveModalId(inc.id)}
+                          className="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold px-3.5 py-2 rounded-xl transition shadow cursor-pointer"
+                        >
+                          บันทึกการแก้ไข (Resolve)
+                        </button>
+                      )}
+                    </div>
+                  )}
                 </div>
               </div>
             );

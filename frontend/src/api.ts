@@ -1,11 +1,40 @@
-import type { DashboardStats, Device, Building, Room, Incident, HealthLog, BuildingPin, CustomPin } from './types';
+import type {
+  DashboardStats,
+  Device,
+  Building,
+  Room,
+  Incident,
+  HealthLog,
+  BuildingPin,
+  CustomPin,
+  AuthorizedUser,
+  CurrentUser,
+  UserRole,
+} from './types';
 
 const BASE_URL = '/api/v1';
+
+export function getAuthToken(): string | null {
+  return sessionStorage.getItem('unipulse_token') || localStorage.getItem('unipulse_token');
+}
+
+async function authFetch(input: string, init: RequestInit = {}): Promise<Response> {
+  const token = getAuthToken();
+  const headers = new Headers(init.headers || {});
+  if (token && !headers.has('Authorization')) {
+    headers.set('Authorization', `Bearer ${token}`);
+  }
+  const res = await fetch(input, { ...init, headers });
+  if (res.status === 401) {
+    window.dispatchEvent(new CustomEvent('unipulse:unauthorized'));
+  }
+  return res;
+}
 
 export const api = {
   // Stats
   async getDashboardStats(): Promise<DashboardStats> {
-    const res = await fetch(`${BASE_URL}/stats/dashboard`);
+    const res = await authFetch(`${BASE_URL}/stats/dashboard`);
     if (!res.ok) throw new Error('Failed to fetch dashboard stats');
     return res.json();
   },
@@ -19,19 +48,19 @@ export const api = {
     if (params?.building_id) query.append('building_id', params.building_id.toString());
     if (params?.room_id) query.append('room_id', params.room_id.toString());
 
-    const res = await fetch(`${BASE_URL}/devices?${query.toString()}`);
+    const res = await authFetch(`${BASE_URL}/devices?${query.toString()}`);
     if (!res.ok) throw new Error('Failed to fetch devices');
     return res.json();
   },
 
   async getDevice(id: number): Promise<Device> {
-    const res = await fetch(`${BASE_URL}/devices/${id}`);
+    const res = await authFetch(`${BASE_URL}/devices/${id}`);
     if (!res.ok) throw new Error('Failed to fetch device');
     return res.json();
   },
 
   async createDevice(device: Partial<Device>): Promise<Device> {
-    const res = await fetch(`${BASE_URL}/devices`, {
+    const res = await authFetch(`${BASE_URL}/devices`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(device),
@@ -44,7 +73,7 @@ export const api = {
   },
 
   async updateDevice(id: number, device: Partial<Device>): Promise<Device> {
-    const res = await fetch(`${BASE_URL}/devices/${id}`, {
+    const res = await authFetch(`${BASE_URL}/devices/${id}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(device),
@@ -57,37 +86,43 @@ export const api = {
   },
 
   async deleteDevice(id: number): Promise<void> {
-    const res = await fetch(`${BASE_URL}/devices/${id}`, { method: 'DELETE' });
-    if (!res.ok) throw new Error('Failed to delete device');
+    const res = await authFetch(`${BASE_URL}/devices/${id}`, { method: 'DELETE' });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || 'Failed to delete device');
+    }
   },
 
   async checkDeviceNow(id: number): Promise<{ status: string; response_time_ms: number; message: string }> {
-    const res = await fetch(`${BASE_URL}/devices/${id}/check`, { method: 'POST' });
-    if (!res.ok) throw new Error('Failed to trigger check');
+    const res = await authFetch(`${BASE_URL}/devices/${id}/check`, { method: 'POST' });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || 'Failed to trigger check');
+    }
     return res.json();
   },
 
   async getDeviceLogs(id: number, limit = 50): Promise<HealthLog[]> {
-    const res = await fetch(`${BASE_URL}/devices/${id}/logs?limit=${limit}`);
+    const res = await authFetch(`${BASE_URL}/devices/${id}/logs?limit=${limit}`);
     if (!res.ok) throw new Error('Failed to fetch device logs');
     return res.json();
   },
 
   async getDeviceIncidents(id: number): Promise<Incident[]> {
-    const res = await fetch(`${BASE_URL}/devices/${id}/incidents`);
+    const res = await authFetch(`${BASE_URL}/devices/${id}/incidents`);
     if (!res.ok) throw new Error('Failed to fetch device incidents');
     return res.json();
   },
 
   // Locations
   async getBuildings(): Promise<Building[]> {
-    const res = await fetch(`${BASE_URL}/locations/buildings`);
+    const res = await authFetch(`${BASE_URL}/locations/buildings`);
     if (!res.ok) throw new Error('Failed to fetch buildings');
     return res.json();
   },
 
   async createBuilding(data: { name: string; code: string; description?: string }): Promise<Building> {
-    const res = await fetch(`${BASE_URL}/locations/buildings`, {
+    const res = await authFetch(`${BASE_URL}/locations/buildings`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data),
@@ -100,19 +135,19 @@ export const api = {
   },
 
   async deleteBuilding(id: number): Promise<void> {
-    const res = await fetch(`${BASE_URL}/locations/buildings/${id}`, { method: 'DELETE' });
+    const res = await authFetch(`${BASE_URL}/locations/buildings/${id}`, { method: 'DELETE' });
     if (!res.ok) throw new Error('Failed to delete building');
   },
 
   async getRooms(building_id?: number): Promise<Room[]> {
     const query = building_id ? `?building_id=${building_id}` : '';
-    const res = await fetch(`${BASE_URL}/locations/rooms${query}`);
+    const res = await authFetch(`${BASE_URL}/locations/rooms${query}`);
     if (!res.ok) throw new Error('Failed to fetch rooms');
     return res.json();
   },
 
   async createRoom(data: { building_id: number; name: string; floor: number; type?: string; responsible_person?: string; responsible_contact?: string }): Promise<Room> {
-    const res = await fetch(`${BASE_URL}/locations/rooms`, {
+    const res = await authFetch(`${BASE_URL}/locations/rooms`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data),
@@ -125,35 +160,41 @@ export const api = {
   },
 
   async deleteRoom(id: number): Promise<void> {
-    const res = await fetch(`${BASE_URL}/locations/rooms/${id}`, { method: 'DELETE' });
+    const res = await authFetch(`${BASE_URL}/locations/rooms/${id}`, { method: 'DELETE' });
     if (!res.ok) throw new Error('Failed to delete room');
   },
 
   // Incidents
   async getIncidents(status?: string): Promise<Incident[]> {
     const query = status ? `?status=${status}` : '';
-    const res = await fetch(`${BASE_URL}/incidents${query}`);
+    const res = await authFetch(`${BASE_URL}/incidents${query}`);
     if (!res.ok) throw new Error('Failed to fetch incidents');
     return res.json();
   },
 
   async acknowledgeIncident(id: number, acknowledged_by: string): Promise<Incident> {
-    const res = await fetch(`${BASE_URL}/incidents/${id}/acknowledge`, {
+    const res = await authFetch(`${BASE_URL}/incidents/${id}/acknowledge`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ acknowledged_by }),
     });
-    if (!res.ok) throw new Error('Failed to acknowledge incident');
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || 'Failed to acknowledge incident');
+    }
     return res.json();
   },
 
   async resolveIncident(id: number, resolution_note: string): Promise<Incident> {
-    const res = await fetch(`${BASE_URL}/incidents/${id}/resolve`, {
+    const res = await authFetch(`${BASE_URL}/incidents/${id}/resolve`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ resolution_note }),
     });
-    if (!res.ok) throw new Error('Failed to resolve incident');
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || 'Failed to resolve incident');
+    }
     return res.json();
   },
 
@@ -165,27 +206,27 @@ export const api = {
     telegram_bot_token_masked: string;
     config_source: string;
   }> {
-    const res = await fetch(`${BASE_URL}/settings/notifications`);
+    const res = await authFetch(`${BASE_URL}/settings/notifications`);
     if (!res.ok) throw new Error('Failed to fetch notification settings');
     return res.json();
   },
 
   async testNotification(): Promise<{ status: string; message: string }> {
-    const res = await fetch(`${BASE_URL}/settings/test-notification`, { method: 'POST' });
-    const data = await res.json();
+    const res = await authFetch(`${BASE_URL}/settings/test-notification`, { method: 'POST' });
+    const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.detail || 'Test notification failed');
     return data;
   },
 
   // Building Pins (Google Maps custom pinning)
   async getBuildingPins(): Promise<BuildingPin[]> {
-    const res = await fetch(`${BASE_URL}/locations/building-pins`);
+    const res = await authFetch(`${BASE_URL}/locations/building-pins`);
     if (!res.ok) throw new Error('Failed to fetch building pins');
     return res.json();
   },
 
   async saveBuildingPin(pin: { building_id: number; lat: number; lng: number }): Promise<BuildingPin> {
-    const res = await fetch(`${BASE_URL}/locations/building-pins`, {
+    const res = await authFetch(`${BASE_URL}/locations/building-pins`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(pin),
@@ -195,13 +236,13 @@ export const api = {
   },
 
   async deleteBuildingPin(buildingId: number): Promise<void> {
-    const res = await fetch(`${BASE_URL}/locations/building-pins/${buildingId}`, { method: 'DELETE' });
+    const res = await authFetch(`${BASE_URL}/locations/building-pins/${buildingId}`, { method: 'DELETE' });
     if (!res.ok) throw new Error('Failed to delete building pin');
   },
 
   // Custom GPS / Map Link Pins
   async resolveMapLink(input_text: string): Promise<{ lat: number; lng: number; resolved_url?: string; source_type: string }> {
-    const res = await fetch(`${BASE_URL}/locations/resolve-map-link`, {
+    const res = await authFetch(`${BASE_URL}/locations/resolve-map-link`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ input_text }),
@@ -212,7 +253,7 @@ export const api = {
   },
 
   async getCustomPins(): Promise<CustomPin[]> {
-    const res = await fetch(`${BASE_URL}/locations/custom-pins`);
+    const res = await authFetch(`${BASE_URL}/locations/custom-pins`);
     if (!res.ok) throw new Error('Failed to fetch custom pins');
     return res.json();
   },
@@ -227,7 +268,7 @@ export const api = {
     blueprint_x?: number | null;
     blueprint_y?: number | null;
   }): Promise<CustomPin> {
-    const res = await fetch(`${BASE_URL}/locations/custom-pins`, {
+    const res = await authFetch(`${BASE_URL}/locations/custom-pins`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(pin),
@@ -250,7 +291,7 @@ export const api = {
       blueprint_y: number | null;
     }>
   ): Promise<CustomPin> {
-    const res = await fetch(`${BASE_URL}/locations/custom-pins/${id}`, {
+    const res = await authFetch(`${BASE_URL}/locations/custom-pins/${id}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(pin),
@@ -261,12 +302,15 @@ export const api = {
   },
 
   async deleteCustomPin(id: number): Promise<void> {
-    const res = await fetch(`${BASE_URL}/locations/custom-pins/${id}`, { method: 'DELETE' });
+    const res = await authFetch(`${BASE_URL}/locations/custom-pins/${id}`, { method: 'DELETE' });
     if (!res.ok) throw new Error('ไม่สามารถลบหมุดพิกัดได้');
   },
 
-  // BRU SSO Authentication
-  async login(username: string, password: string): Promise<{ success: boolean; message: string; username: string; token?: string; data?: any }> {
+  // BRU SSO Authentication & Super Admin User Management
+  async login(
+    username: string,
+    password: string
+  ): Promise<{ success: boolean; message: string; username: string; sso_username?: string; role?: UserRole; token?: string; data?: any }> {
     const res = await fetch(`${BASE_URL}/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -277,5 +321,62 @@ export const api = {
       throw new Error(data.detail || 'เข้าสู่ระบบไม่สำเร็จ กรุณาตรวจสอบชื่อผู้ใช้หรือรหัสผ่าน');
     }
     return data;
-  }
+  },
+
+  async getMe(): Promise<CurrentUser> {
+    const res = await authFetch(`${BASE_URL}/auth/me`);
+    if (!res.ok) throw new Error('Session invalid');
+    return res.json();
+  },
+
+  async getUsers(): Promise<AuthorizedUser[]> {
+    const res = await authFetch(`${BASE_URL}/auth/users`);
+    const data = await res.json().catch(() => []);
+    if (!res.ok) throw new Error((data as any).detail || 'ไม่สามารถโหลดรายชื่อผู้มีสิทธิ์ได้');
+    return data;
+  },
+
+  async createUser(payload: {
+    username: string;
+    display_name?: string;
+    role: UserRole;
+    note?: string;
+    is_active?: boolean;
+  }): Promise<AuthorizedUser> {
+    const res = await authFetch(`${BASE_URL}/auth/users`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.detail || 'ไม่สามารถเพิ่มผู้มีสิทธิ์เข้าระบบได้');
+    return data;
+  },
+
+  async updateUser(
+    id: number,
+    payload: Partial<{
+      display_name: string | null;
+      role: UserRole;
+      note: string | null;
+      is_active: boolean;
+    }>
+  ): Promise<AuthorizedUser> {
+    const res = await authFetch(`${BASE_URL}/auth/users/${id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.detail || 'ไม่สามารถอัปเดตสิทธิ์ผู้ใช้ได้');
+    return data;
+  },
+
+  async deleteUser(id: number): Promise<void> {
+    const res = await authFetch(`${BASE_URL}/auth/users/${id}`, { method: 'DELETE' });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      throw new Error(data.detail || 'ไม่สามารถลบผู้ใช้งานได้');
+    }
+  },
 };

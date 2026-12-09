@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
 import { User, Lock, Eye, EyeOff, LogIn, Sun, Moon, Info, AlertCircle, Loader2 } from 'lucide-react';
 import { api } from '../api';
+import { UserRole } from '../types';
 
 interface LoginViewProps {
-  onLogin: (username: string, remember: boolean, token?: string) => void;
+  onLogin: (username: string, remember: boolean, token?: string, role?: UserRole, ssoUsername?: string) => void;
   isDarkMode: boolean;
   onToggleTheme: () => void;
 }
@@ -36,7 +37,13 @@ export const LoginView: React.FC<LoginViewProps> = ({
 
     try {
       const result = await api.login(username.trim(), password);
-      onLogin(result.username || username.trim(), rememberMe, result.token);
+      onLogin(
+        result.username || username.trim(),
+        rememberMe,
+        result.token,
+        result.role,
+        result.sso_username || username.trim()
+      );
     } catch (err: any) {
       setErrorMessage(err.message || 'เกิดข้อผิดพลาดในการเข้าสู่ระบบ');
     } finally {
@@ -89,7 +96,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
             <div className="p-3 rounded-xl bg-purple-50/80 dark:bg-purple-950/30 border border-purple-200/80 dark:border-purple-800/60 text-[11px] text-purple-900 dark:text-purple-200/90 flex items-start space-x-2">
               <Info className="h-4 w-4 text-purple-700 dark:text-amber-400 shrink-0 mt-0.5" />
               <div className="leading-relaxed font-medium">
-                เข้าสู่ระบบด้วยบัญชี BRU SSO (สำหรับอาจารย์และเจ้าหน้าที่/บุคลากร มหาวิทยาลัยราชภัฏบุรีรัมย์)
+                เข้าสู่ระบบด้วยบัญชี BRU SSO (เฉพาะผู้ที่ได้รับสิทธิ์จากผู้ดูแลระบบเท่านั้น)
               </div>
             </div>
 

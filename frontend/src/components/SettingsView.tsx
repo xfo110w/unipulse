@@ -2,7 +2,11 @@ import React, { useState, useEffect } from 'react';
 import { Sliders, Send, CheckCircle2, AlertCircle, Terminal, HelpCircle, ExternalLink, ShieldCheck, FileCode } from 'lucide-react';
 import { api } from '../api';
 
-export const SettingsView: React.FC = () => {
+interface SettingsViewProps {
+  canEdit?: boolean;
+}
+
+export const SettingsView: React.FC<SettingsViewProps> = ({ canEdit = true }) => {
   const [loadingConfig, setLoadingConfig] = useState(true);
   const [config, setConfig] = useState<{
     telegram_configured: boolean;
@@ -106,14 +110,16 @@ export const SettingsView: React.FC = () => {
             </div>
           </div>
 
-          <button
-            onClick={handleTestTelegram}
-            disabled={testingTelegram}
-            className="flex items-center justify-center space-x-2 bg-gradient-to-r from-purple-700 to-purple-800 hover:from-purple-800 disabled:bg-slate-400 text-amber-200 border border-purple-600 font-semibold py-2.5 px-5 rounded-xl text-sm transition shadow-md cursor-pointer whitespace-nowrap self-start md:self-auto"
-          >
-            <Send className="h-4 w-4" />
-            <span>{testingTelegram ? 'กำลังส่งข้อความ...' : 'ทดสอบส่งการแจ้งเตือน Telegram'}</span>
-          </button>
+          {canEdit && (
+            <button
+              onClick={handleTestTelegram}
+              disabled={testingTelegram}
+              className="flex items-center justify-center space-x-2 bg-gradient-to-r from-purple-700 to-purple-800 hover:from-purple-800 disabled:bg-slate-400 text-amber-200 border border-purple-600 font-semibold py-2.5 px-5 rounded-xl text-sm transition shadow-md cursor-pointer whitespace-nowrap self-start md:self-auto"
+            >
+              <Send className="h-4 w-4" />
+              <span>{testingTelegram ? 'กำลังส่งข้อความ...' : 'ทดสอบส่งการแจ้งเตือน Telegram'}</span>
+            </button>
+          )}
         </div>
 
         {/* Configuration Details Grid */}

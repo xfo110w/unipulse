@@ -12,6 +12,7 @@ import { analyzeDeviceIssue } from '../utils/diagnostics';
 
 interface DeviceLogsModalProps {
   device: Device | null;
+  canEdit?: boolean;
   onClose: () => void;
   onCheckDevice: (id: number) => void;
   onEditDevice?: (device: Device) => void;
@@ -19,6 +20,7 @@ interface DeviceLogsModalProps {
 
 export const DeviceLogsModal: React.FC<DeviceLogsModalProps> = ({
   device,
+  canEdit = true,
   onClose,
   onCheckDevice,
   onEditDevice,
@@ -123,7 +125,7 @@ export const DeviceLogsModal: React.FC<DeviceLogsModalProps> = ({
           </div>
 
           <div className="flex items-center space-x-2">
-            {onEditDevice && (
+            {canEdit && onEditDevice && (
               <button
                 onClick={() => onEditDevice(device)}
                 className="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-amber-100 text-slate-700 hover:text-amber-800 border border-slate-300 dark:bg-slate-800 dark:hover:bg-amber-600/30 dark:text-slate-300 dark:hover:text-amber-300 dark:border-slate-700 transition cursor-pointer flex items-center space-x-1.5 text-xs font-medium"
@@ -133,13 +135,15 @@ export const DeviceLogsModal: React.FC<DeviceLogsModalProps> = ({
                 <span>แก้ไขอุปกรณ์</span>
               </button>
             )}
-            <button
-              onClick={handleManualCheck}
-              className={`p-1.5 rounded-lg bg-slate-100 hover:bg-purple-100 text-slate-700 hover:text-purple-900 border border-slate-300 dark:border-transparent dark:bg-slate-800 dark:hover:bg-purple-600 dark:text-slate-300 dark:hover:text-white transition cursor-pointer ${loading ? 'animate-spin' : ''}`}
-              title="ตรวจสอบสถานะทันที (Ping Now)"
-            >
-              <RefreshCw className="h-4 w-4" />
-            </button>
+            {canEdit && (
+              <button
+                onClick={handleManualCheck}
+                className={`p-1.5 rounded-lg bg-slate-100 hover:bg-purple-100 text-slate-700 hover:text-purple-900 border border-slate-300 dark:border-transparent dark:bg-slate-800 dark:hover:bg-purple-600 dark:text-slate-300 dark:hover:text-white transition cursor-pointer ${loading ? 'animate-spin' : ''}`}
+                title="ตรวจสอบสถานะทันที (Ping Now)"
+              >
+                <RefreshCw className="h-4 w-4" />
+              </button>
+            )}
             <button
               onClick={onClose}
               className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 dark:hover:text-white dark:hover:bg-slate-800 transition cursor-pointer"
@@ -236,7 +240,7 @@ export const DeviceLogsModal: React.FC<DeviceLogsModalProps> = ({
               checkType={device.check_type}
               limit={logLimit}
               onLimitChange={(newLimit) => setLogLimit(newLimit)}
-              onCheckDevice={handleManualCheck}
+              onCheckDevice={canEdit ? handleManualCheck : undefined}
             />
           )}
 
@@ -332,7 +336,7 @@ export const DeviceLogsModal: React.FC<DeviceLogsModalProps> = ({
                     💡 สวิตช์/AP มหาวิทยาลัยส่วนใหญ่ถูกตั้งค่าความปลอดภัยไว้ หากเชื่อมต่อไม่ได้ ให้ลองเปลี่ยนวิธีตรวจเป็น PING
                   </div>
                   <div className="flex items-center space-x-2">
-                    {onEditDevice && (
+                    {canEdit && onEditDevice && (
                       <button
                         onClick={() => onEditDevice(device)}
                         className="px-3 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold transition cursor-pointer flex items-center space-x-1.5 shadow"
@@ -341,14 +345,16 @@ export const DeviceLogsModal: React.FC<DeviceLogsModalProps> = ({
                         <span>แก้ไขวิธีตรวจจับ / ข้อมูลอุปกรณ์</span>
                       </button>
                     )}
-                    <button
-                      onClick={handleManualCheck}
-                      disabled={loading}
-                      className="px-3 py-2 rounded-xl bg-purple-700 hover:bg-purple-800 text-white text-xs font-semibold transition cursor-pointer flex items-center space-x-1.5 shadow"
-                    >
-                      <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-                      <span>ทดสอบ Ping ใหม่อีกครั้ง</span>
-                    </button>
+                    {canEdit && (
+                      <button
+                        onClick={handleManualCheck}
+                        disabled={loading}
+                        className="px-3 py-2 rounded-xl bg-purple-700 hover:bg-purple-800 text-white text-xs font-semibold transition cursor-pointer flex items-center space-x-1.5 shadow"
+                      >
+                        <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+                        <span>ทดสอบ Ping ใหม่อีกครั้ง</span>
+                      </button>
+                    )}
                   </div>
                 </div>
               </div>

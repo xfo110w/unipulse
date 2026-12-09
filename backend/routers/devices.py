@@ -6,6 +6,7 @@ from sqlalchemy import select, desc
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from backend.auth_utils import require_admin, require_viewer, verify_agent_access
 from backend.database import get_db
 from backend.models import Device, HealthLog, Building, Room, Incident
 from backend.schemas import (
@@ -23,7 +24,8 @@ async def list_devices(
     category: Optional[str] = Query(None),
     status: Optional[str] = Query(None),
     search: Optional[str] = Query(None),
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
+    _=Depends(require_viewer),
 ):
     stmt = (
         select(Device)
@@ -53,7 +55,7 @@ async def list_devices(
     return result.scalars().all()
 
 @router.post("", response_model=DeviceRead, status_code=status.HTTP_201_CREATED)
-async def create_device(payload: DeviceCreate, db: AsyncSession = Depends(get_db)):
+async def create_device(payload: DeviceCreate, db: AsyncSession = Depends(get_db), _=Depends(require_admin)):
     # 🛡️ Validate IP against SSRF & campus subnet rules
     is_valid, err_msg = validate_device_ip(payload.ip_address, payload.is_simulation)
     if not is_valid:
@@ -75,7 +77,7 @@ async def create_device(payload: DeviceCreate, db: AsyncSession = Depends(get_db
     return created
 
 @router.get("/{device_id}", response_model=DeviceRead)
-async def get_device(device_id: int, db: AsyncSession = Depends(get_db)):
+async def get_device(device_id: int, db: AsyncSession = Depends(get_db), _=Depends(require_viewer)):
     stmt = (
         select(Device)
         .options(selectinload(Device.building), selectinload(Device.room))
@@ -88,7 +90,7 @@ async def get_device(device_id: int, db: AsyncSession = Depends(get_db)):
     return device
 
 @router.put("/{device_id}", response_model=DeviceRead)
-async def update_device(device_id: int, payload: DeviceUpdate, db: AsyncSession = Depends(get_db)):
+async def update_device(device_id: int, payload: DeviceUpdate, db: AsyncSession = Depends(get_db), _=Depends(require_admin)):
     stmt = select(Device).where(Device.id == device_id)
     result = await db.execute(stmt)
     device = result.scalar_one_or_none()
@@ -116,7 +118,7 @@ async def update_device(device_id: int, payload: DeviceUpdate, db: AsyncSession 
     return res.scalar_one()
 
 @router.delete("/{device_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_device(device_id: int, db: AsyncSession = Depends(get_db)):
+async def delete_device(device_id: int, db: AsyncSession = Depends(get_db), _=Depends(require_admin)):
     stmt = select(Device).where(Device.id == device_id)
     result = await db.execute(stmt)
     device = result.scalar_one_or_none()
@@ -127,7 +129,7 @@ async def delete_device(device_id: int, db: AsyncSession = Depends(get_db)):
     return None
 
 @router.post("/{device_id}/check")
-async def trigger_manual_check(device_id: int):
+async def trigger_manual_check(device_id: int, _=Depends(require_admin)):
     """Triggers an immediate health check on this specific device."""
     res = await process_device_check(device_id)
     if not res:
@@ -142,7 +144,7 @@ async def trigger_manual_check(device_id: int):
     }
 
 @router.post("/{device_id}/telemetry")
-async def push_telemetry(device_id: int, telemetry: TelemetryPush, db: AsyncSession = Depends(get_db)):
+async def push_telemetry(device_id: int, telemetry: TelemetryPush, db: AsyncSession = Depends(get_db), _=Depends(verify_agent_access)):
     """API for PC Lab or IoT Agents to report CPU, RAM, Disk, Temperature, and heartbeat."""
     stmt = select(Device).where(Device.id == device_id)
     result = await db.execute(stmt)
@@ -170,7 +172,7 @@ async def push_telemetry(device_id: int, telemetry: TelemetryPush, db: AsyncSess
     return {"status": "ok", "message": "Telemetry received"}
 
 @router.get("/{device_id}/logs", response_model=List[HealthLogRead])
-async def get_device_logs(device_id: int, limit: int = Query(50, le=200), db: AsyncSession = Depends(get_db)):
+async def get_device_logs(device_id: int, limit: int = Query(50, le=200), db: AsyncSession = Depends(get_db), _=Depends(require_viewer)):
     stmt = (
         select(HealthLog)
         .where(HealthLog.device_id == device_id)
@@ -181,7 +183,7 @@ async def get_device_logs(device_id: int, limit: int = Query(50, le=200), db: As
     return res.scalars().all()
 
 @router.get("/{device_id}/incidents", response_model=List[IncidentRead])
-async def get_device_incidents(device_id: int, db: AsyncSession = Depends(get_db)):
+async def get_device_incidents(device_id: int, db: AsyncSession = Depends(get_db), _=Depends(require_viewer)):
     """Fetch downtime incidents specifically for this device."""
     stmt = (
         select(Incident)

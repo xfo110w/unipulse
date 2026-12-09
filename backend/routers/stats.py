@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.auth_utils import require_viewer
 from backend.database import get_db
 from backend.models import Device, Incident
 from backend.schemas import DashboardStats, CategoryCount
@@ -9,7 +10,7 @@ from backend.schemas import DashboardStats, CategoryCount
 router = APIRouter(prefix="/api/v1/stats", tags=["Statistics"])
 
 @router.get("/dashboard", response_model=DashboardStats)
-async def get_dashboard_stats(db: AsyncSession = Depends(get_db)):
+async def get_dashboard_stats(db: AsyncSession = Depends(get_db), _=Depends(require_viewer)):
     # Device query
     stmt = select(Device).where(Device.is_active == True)
     res = await db.execute(stmt)

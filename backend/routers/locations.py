@@ -8,6 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from backend.auth_utils import require_admin, require_viewer
 from backend.database import get_db
 from backend.models import Building, Room, BuildingPin, CustomPin
 from backend.schemas import (
@@ -20,13 +21,13 @@ from backend.schemas import (
 router = APIRouter(prefix="/api/v1/locations", tags=["Locations"])
 
 @router.get("/buildings", response_model=List[BuildingRead])
-async def list_buildings(db: AsyncSession = Depends(get_db)):
+async def list_buildings(db: AsyncSession = Depends(get_db), _=Depends(require_viewer)):
     stmt = select(Building).options(selectinload(Building.rooms)).order_by(Building.id)
     result = await db.execute(stmt)
     return result.scalars().all()
 
 @router.post("/buildings", response_model=BuildingRead, status_code=status.HTTP_201_CREATED)
-async def create_building(payload: BuildingCreate, db: AsyncSession = Depends(get_db)):
+async def create_building(payload: BuildingCreate, db: AsyncSession = Depends(get_db), _=Depends(require_admin)):
     # Check duplicate code
     stmt = select(Building).where(Building.code == payload.code)
     existing = (await db.execute(stmt)).scalar_one_or_none()
@@ -42,7 +43,7 @@ async def create_building(payload: BuildingCreate, db: AsyncSession = Depends(ge
     return res.scalar_one()
 
 @router.delete("/buildings/{building_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_building(building_id: int, db: AsyncSession = Depends(get_db)):
+async def delete_building(building_id: int, db: AsyncSession = Depends(get_db), _=Depends(require_admin)):
     stmt = select(Building).where(Building.id == building_id)
     building = (await db.execute(stmt)).scalar_one_or_none()
     if not building:
@@ -52,7 +53,7 @@ async def delete_building(building_id: int, db: AsyncSession = Depends(get_db)):
     return None
 
 @router.get("/rooms", response_model=List[RoomRead])
-async def list_rooms(building_id: int = None, db: AsyncSession = Depends(get_db)):
+async def list_rooms(building_id: int = None, db: AsyncSession = Depends(get_db), _=Depends(require_viewer)):
     stmt = select(Room).order_by(Room.floor, Room.name)
     if building_id:
         stmt = stmt.where(Room.building_id == building_id)
@@ -60,7 +61,7 @@ async def list_rooms(building_id: int = None, db: AsyncSession = Depends(get_db)
     return result.scalars().all()
 
 @router.post("/rooms", response_model=RoomRead, status_code=status.HTTP_201_CREATED)
-async def create_room(payload: RoomCreate, db: AsyncSession = Depends(get_db)):
+async def create_room(payload: RoomCreate, db: AsyncSession = Depends(get_db), _=Depends(require_admin)):
     # Verify building exists
     b_stmt = select(Building).where(Building.id == payload.building_id)
     building = (await db.execute(b_stmt)).scalar_one_or_none()
@@ -74,7 +75,7 @@ async def create_room(payload: RoomCreate, db: AsyncSession = Depends(get_db)):
     return room
 
 @router.delete("/rooms/{room_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_room(room_id: int, db: AsyncSession = Depends(get_db)):
+async def delete_room(room_id: int, db: AsyncSession = Depends(get_db), _=Depends(require_admin)):
     stmt = select(Room).where(Room.id == room_id)
     room = (await db.execute(stmt)).scalar_one_or_none()
     if not room:
@@ -87,14 +88,14 @@ async def delete_room(room_id: int, db: AsyncSession = Depends(get_db)):
 # Building Pins API (Custom Pinning for Google Maps)
 # ==========================================
 @router.get("/building-pins", response_model=List[BuildingPinRead])
-async def list_building_pins(db: AsyncSession = Depends(get_db)):
+async def list_building_pins(db: AsyncSession = Depends(get_db), _=Depends(require_viewer)):
     """Returns all custom pinned building coordinates for Google Maps"""
     stmt = select(BuildingPin).order_by(BuildingPin.building_id)
     res = await db.execute(stmt)
     return res.scalars().all()
 
 @router.post("/building-pins", response_model=BuildingPinRead)
-async def set_building_pin(payload: BuildingPinCreate, db: AsyncSession = Depends(get_db)):
+async def set_building_pin(payload: BuildingPinCreate, db: AsyncSession = Depends(get_db), _=Depends(require_admin)):
     """Saves or updates custom pinned coordinate for a building"""
     stmt = select(BuildingPin).where(BuildingPin.building_id == payload.building_id)
     pin = (await db.execute(stmt)).scalar_one_or_none()
@@ -116,7 +117,7 @@ async def set_building_pin(payload: BuildingPinCreate, db: AsyncSession = Depend
     return pin
 
 @router.delete("/building-pins/{building_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_building_pin(building_id: int, db: AsyncSession = Depends(get_db)):
+async def delete_building_pin(building_id: int, db: AsyncSession = Depends(get_db), _=Depends(require_admin)):
     """Deletes custom pinned coordinate for a building"""
     stmt = select(BuildingPin).where(BuildingPin.building_id == building_id)
     pin = (await db.execute(stmt)).scalar_one_or_none()
@@ -193,7 +194,7 @@ def _extract_coords_from_text(text: str) -> Optional[Tuple[float, float, str]]:
     return None
 
 @router.post("/resolve-map-link", response_model=MapLinkResolveResponse)
-async def resolve_map_link(payload: MapLinkResolveRequest):
+async def resolve_map_link(payload: MapLinkResolveRequest, _=Depends(require_admin)):
     raw = (payload.input_text or "").strip()
 
     # Try direct extraction first
@@ -253,13 +254,13 @@ async def resolve_map_link(payload: MapLinkResolveRequest):
     )
 
 @router.get("/custom-pins", response_model=List[CustomPinRead])
-async def list_custom_pins(db: AsyncSession = Depends(get_db)):
+async def list_custom_pins(db: AsyncSession = Depends(get_db), _=Depends(require_viewer)):
     stmt = select(CustomPin).order_by(CustomPin.id.desc())
     res = await db.execute(stmt)
     return res.scalars().all()
 
 @router.post("/custom-pins", response_model=CustomPinRead, status_code=status.HTTP_201_CREATED)
-async def create_custom_pin(payload: CustomPinCreate, db: AsyncSession = Depends(get_db)):
+async def create_custom_pin(payload: CustomPinCreate, db: AsyncSession = Depends(get_db), _=Depends(require_admin)):
     pin = CustomPin(**payload.model_dump())
     db.add(pin)
     await db.commit()
@@ -267,7 +268,7 @@ async def create_custom_pin(payload: CustomPinCreate, db: AsyncSession = Depends
     return pin
 
 @router.put("/custom-pins/{pin_id}", response_model=CustomPinRead)
-async def update_custom_pin(pin_id: int, payload: CustomPinUpdate, db: AsyncSession = Depends(get_db)):
+async def update_custom_pin(pin_id: int, payload: CustomPinUpdate, db: AsyncSession = Depends(get_db), _=Depends(require_admin)):
     stmt = select(CustomPin).where(CustomPin.id == pin_id)
     pin = (await db.execute(stmt)).scalar_one_or_none()
     if not pin:
@@ -280,7 +281,7 @@ async def update_custom_pin(pin_id: int, payload: CustomPinUpdate, db: AsyncSess
     return pin
 
 @router.delete("/custom-pins/{pin_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_custom_pin(pin_id: int, db: AsyncSession = Depends(get_db)):
+async def delete_custom_pin(pin_id: int, db: AsyncSession = Depends(get_db), _=Depends(require_admin)):
     stmt = select(CustomPin).where(CustomPin.id == pin_id)
     pin = (await db.execute(stmt)).scalar_one_or_none()
     if not pin:
