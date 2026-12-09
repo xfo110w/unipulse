@@ -427,7 +427,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                           : 'bg-slate-100 text-slate-700 border border-slate-200 dark:bg-purple-950 dark:text-slate-300 dark:border-purple-800'
                       }`}
                     >
-                      {isOnline ? 'UP (ออนไลน์)' : isOffline ? 'DOWN (ดับ)' : device.status}
+                      {isOnline ? 'UP (ออนไลน์)' : isOffline ? 'DOWN (ดับ)' : device.status === 'UNKNOWN' ? 'รอตรวจสอบ' : device.status}
                     </span>
                   </div>
 

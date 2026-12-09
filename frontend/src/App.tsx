@@ -126,6 +126,9 @@ export function App() {
         setCurrentUser(me.display_name || me.username);
         setCurrentSsoUsername(me.username);
         setCurrentUserRole(me.role);
+        if (me.role !== 'SUPER_ADMIN') {
+          setCurrentTab((prev) => (prev === 'users' ? 'dashboard' : prev));
+        }
         const storage = localStorage.getItem('unipulse_auth') === 'true' ? localStorage : sessionStorage;
         storage.setItem('unipulse_user', me.display_name || me.username);
         storage.setItem('unipulse_sso_user', me.username);
@@ -187,7 +190,7 @@ export function App() {
     }
   };
 
-  const handleSaveDevice = async (deviceData: Partial<Device>) => {
+  const handleSaveDevice = async (deviceData: Partial<Device> & { auto_ping?: boolean }) => {
     try {
       if (editingDevice) {
         await api.updateDevice(editingDevice.id, deviceData);
@@ -196,9 +199,10 @@ export function App() {
       }
       setIsDeviceModalOpen(false);
       setEditingDevice(null);
-      fetchData();
+      await fetchData();
     } catch (err: any) {
       alert(`บันทึกอุปกรณ์ไม่สำเร็จ: ${err.message}`);
+      throw err;
     }
   };
 

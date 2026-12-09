@@ -69,7 +69,8 @@ class DeviceBase(BaseModel):
     description: Optional[str] = None
 
 class DeviceCreate(DeviceBase):
-    pass
+    status: Optional[str] = "UNKNOWN"
+    auto_ping: bool = True
 
 class DeviceUpdate(BaseModel):
     name: Optional[str] = None

@@ -61,20 +61,26 @@ async def create_device(payload: DeviceCreate, db: AsyncSession = Depends(get_db
     if not is_valid:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=err_msg)
 
-    device = Device(**payload.model_dump())
+    device_data = payload.model_dump()
+    auto_ping = device_data.pop("auto_ping", True)
+    device = Device(**device_data)
     db.add(device)
     await db.commit()
     await db.refresh(device)
-    
-    # Reload with relations
-    stmt = select(Device).options(selectinload(Device.building), selectinload(Device.room)).where(Device.id == device.id)
+
+    # Run immediate health check before returning if auto_ping is enabled
+    if auto_ping and device.is_active and device.status != "MAINTENANCE":
+        await process_device_check(device.id)
+
+    # Reload with relations and latest check status (bypass session identity map cache)
+    stmt = (
+        select(Device)
+        .options(selectinload(Device.building), selectinload(Device.room))
+        .where(Device.id == device.id)
+        .execution_options(populate_existing=True)
+    )
     res = await db.execute(stmt)
-    created = res.scalar_one()
-    
-    # Trigger initial check asynchronously in background
-    import asyncio
-    asyncio.create_task(process_device_check(created.id))
-    return created
+    return res.scalar_one()
 
 @router.get("/{device_id}", response_model=DeviceRead)
 async def get_device(device_id: int, db: AsyncSession = Depends(get_db), _=Depends(require_viewer)):

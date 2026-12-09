@@ -148,6 +148,8 @@ async def login(payload: LoginRequest, db: AsyncSession = Depends(get_db)):
                     display_name = (
                         user_obj.get("name")
                         or user_obj.get("fullname")
+                        or data.get("name")
+                        or data.get("fullname")
                         or user_obj.get("username")
                         or user_obj.get("userlogin")
                         or raw_username
@@ -326,6 +328,8 @@ async def update_authorized_user(
 
     update_data = payload.model_dump(exclude_unset=True)
     for k, v in update_data.items():
+        if k in ("role", "is_active") and v is None:
+            continue
         if isinstance(v, str):
             v = v.strip() or None
         setattr(user, k, v)

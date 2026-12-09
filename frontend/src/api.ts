@@ -59,7 +59,7 @@ export const api = {
     return res.json();
   },
 
-  async createDevice(device: Partial<Device>): Promise<Device> {
+  async createDevice(device: Partial<Device> & { auto_ping?: boolean }): Promise<Device> {
     const res = await authFetch(`${BASE_URL}/devices`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },

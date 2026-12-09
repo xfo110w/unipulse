@@ -220,7 +220,7 @@ export const CampusView: React.FC<CampusViewProps> = ({
                 <span>UP (ออนไลน์)</span>
               </>
             ) : (
-              <span>{d.status}</span>
+              <span>{d.status === 'UNKNOWN' ? 'รอตรวจสอบ' : d.status}</span>
             )}
           </span>
 

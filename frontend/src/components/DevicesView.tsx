@@ -177,6 +177,8 @@ export const DevicesView: React.FC<DevicesViewProps> = ({
             <option value="ONLINE">🟢 UP (ออนไลน์)</option>
             <option value="OFFLINE">🔴 DOWN (ดับ/ออฟไลน์)</option>
             <option value="WARNING">🟡 WARNING (เตือน)</option>
+            <option value="UNKNOWN">⚪ รอตรวจสอบ (Unknown)</option>
+            <option value="MAINTENANCE">🔧 พักตรวจชั่วคราว (Maintenance)</option>
           </select>
         </div>
       </div>
@@ -313,7 +315,7 @@ export const DevicesView: React.FC<DevicesViewProps> = ({
                               isOnline ? 'bg-emerald-500' : isOffline ? 'bg-rose-500' : 'bg-amber-500'
                             }`}
                           />
-                          <span>{isOnline ? 'UP (ออนไลน์)' : isOffline ? 'DOWN (ดับ)' : device.status}</span>
+                          <span>{isOnline ? 'UP (ออนไลน์)' : isOffline ? 'DOWN (ดับ)' : device.status === 'UNKNOWN' ? 'รอตรวจสอบ' : device.status}</span>
                         </span>
                       </td>
 
@@ -325,6 +327,14 @@ export const DevicesView: React.FC<DevicesViewProps> = ({
                               {device.uptime_str || 'ออนไลน์'}
                             </div>
                             <div className="text-[10px] text-slate-400">เปิดต่อเนื่อง</div>
+                          </div>
+                        ) : device.status === 'UNKNOWN' ? (
+                          <div className="text-slate-500 dark:text-slate-400 font-medium">
+                            รอตรวจสอบ (กด Ping)
+                          </div>
+                        ) : device.status === 'MAINTENANCE' ? (
+                          <div className="text-amber-600 dark:text-amber-400 font-medium">
+                            พักตรวจชั่วคราว
                           </div>
                         ) : (
                           <div className="text-rose-600 dark:text-rose-400 font-semibold">

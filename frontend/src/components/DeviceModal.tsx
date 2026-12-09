@@ -1,11 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { X, Server, Building2, Globe, Settings2, ShieldCheck, Lock, Key } from 'lucide-react';
+import { X, Server, Building2, ShieldCheck, Lock, Key, Zap, Loader2 } from 'lucide-react';
 import { Device, Building } from '../types';
 
 interface DeviceModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSave: (deviceData: Partial<Device>) => void;
+  onSave: (deviceData: Partial<Device> & { auto_ping?: boolean }) => Promise<void> | void;
   device?: Device | null;
   buildings: Building[];
 }
@@ -36,8 +36,10 @@ export const DeviceModal: React.FC<DeviceModalProps> = ({
   const [snmpPrivKey, setSnmpPrivKey] = useState('');
   const [checkInterval, setCheckInterval] = useState(30);
   const [description, setDescription] = useState('');
-  const [status, setStatus] = useState<string>('ONLINE');
+  const [status, setStatus] = useState<string>('UNKNOWN');
   const [isSimulation, setIsSimulation] = useState<boolean>(false);
+  const [autoPing, setAutoPing] = useState<boolean>(true);
+  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
 
   const prevIsOpenRef = React.useRef(false);
   const prevDeviceIdRef = React.useRef<number | undefined>(undefined);
@@ -97,9 +99,11 @@ export const DeviceModal: React.FC<DeviceModalProps> = ({
         setSnmpPrivKey('');
         setCheckInterval(30);
         setDescription('');
-        setStatus('ONLINE');
+        setStatus('UNKNOWN');
         setIsSimulation(false);
+        setAutoPing(true);
       }
+      setIsSubmitting(false);
     }
   }, [isOpen, device]);
 
@@ -113,32 +117,39 @@ export const DeviceModal: React.FC<DeviceModalProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-
-    onSave({
-      name,
-      category,
-      asset_number: assetNumber.trim() || undefined,
-      brand: brand.trim() || undefined,
-      model_name: modelName.trim() || undefined,
-      building_id: buildingId,
-      room_id: undefined,
-      ip_address: ipAddress,
-      port: checkType === 'SNMP' && !port ? 161 : (port ? Number(port) : undefined),
-      check_type: checkType,
-      check_interval: Number(checkInterval),
-      snmp_version: checkType === 'SNMP' ? snmpVersion : undefined,
-      snmp_community: checkType === 'SNMP' && snmpVersion === 'v2c' ? snmpCommunity : undefined,
-      snmp_username: checkType === 'SNMP' && snmpVersion === 'v3' ? snmpUsername : undefined,
-      snmp_security_level: checkType === 'SNMP' && snmpVersion === 'v3' ? snmpSecurityLevel : undefined,
-      snmp_auth_protocol: checkType === 'SNMP' && snmpVersion === 'v3' && snmpSecurityLevel !== 'noAuthNoPriv' ? snmpAuthProtocol : undefined,
-      snmp_auth_key: checkType === 'SNMP' && snmpVersion === 'v3' && snmpSecurityLevel !== 'noAuthNoPriv' ? snmpAuthKey : undefined,
-      snmp_priv_protocol: checkType === 'SNMP' && snmpVersion === 'v3' && snmpSecurityLevel === 'authPriv' ? snmpPrivProtocol : undefined,
-      snmp_priv_key: checkType === 'SNMP' && snmpVersion === 'v3' && snmpSecurityLevel === 'authPriv' ? snmpPrivKey : undefined,
-      description,
-      status: status as any,
-      is_simulation: isSimulation,
-    });
-    onClose();
+    if (isSubmitting) return;
+    setIsSubmitting(true);
+    try {
+      await onSave({
+        name,
+        category,
+        asset_number: assetNumber.trim() || undefined,
+        brand: brand.trim() || undefined,
+        model_name: modelName.trim() || undefined,
+        building_id: buildingId,
+        room_id: undefined,
+        ip_address: ipAddress,
+        port: checkType === 'SNMP' && !port ? 161 : (port ? Number(port) : undefined),
+        check_type: checkType,
+        check_interval: Number(checkInterval),
+        snmp_version: checkType === 'SNMP' ? snmpVersion : undefined,
+        snmp_community: checkType === 'SNMP' && snmpVersion === 'v2c' ? snmpCommunity : undefined,
+        snmp_username: checkType === 'SNMP' && snmpVersion === 'v3' ? snmpUsername : undefined,
+        snmp_security_level: checkType === 'SNMP' && snmpVersion === 'v3' ? snmpSecurityLevel : undefined,
+        snmp_auth_protocol: checkType === 'SNMP' && snmpVersion === 'v3' && snmpSecurityLevel !== 'noAuthNoPriv' ? snmpAuthProtocol : undefined,
+        snmp_auth_key: checkType === 'SNMP' && snmpVersion === 'v3' && snmpSecurityLevel !== 'noAuthNoPriv' ? snmpAuthKey : undefined,
+        snmp_priv_protocol: checkType === 'SNMP' && snmpVersion === 'v3' && snmpSecurityLevel === 'authPriv' ? snmpPrivProtocol : undefined,
+        snmp_priv_key: checkType === 'SNMP' && snmpVersion === 'v3' && snmpSecurityLevel === 'authPriv' ? snmpPrivKey : undefined,
+        description,
+        status: status as any,
+        is_simulation: isSimulation,
+        ...(!device ? { auto_ping: status === 'MAINTENANCE' ? false : autoPing } : {}),
+      });
+    } catch {
+      // Error already surfaced by parent handler; keep modal open so user doesn't lose input
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -240,7 +251,18 @@ export const DeviceModal: React.FC<DeviceModalProps> = ({
                 onChange={(e) => setStatus(e.target.value)}
                 className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:border-purple-600 dark:focus:border-amber-400"
               >
-                <option value="ONLINE">ONLINE (เปิดใช้งาน)</option>
+                {device ? (
+                  <>
+                    <option value="ONLINE">ONLINE (เปิดใช้งาน)</option>
+                    {device.status !== 'ONLINE' && device.status !== 'MAINTENANCE' && (
+                      <option value={device.status}>
+                        {device.status === 'UNKNOWN' ? 'รอตรวจสอบ (UNKNOWN)' : device.status}
+                      </option>
+                    )}
+                  </>
+                ) : (
+                  <option value="UNKNOWN">เปิดใช้งาน (พร้อมตรวจสอบ)</option>
+                )}
                 <option value="MAINTENANCE">MAINTENANCE (พักตรวจชั่วคราว)</option>
               </select>
             </div>
@@ -579,20 +601,56 @@ export const DeviceModal: React.FC<DeviceModalProps> = ({
             />
           </div>
 
+          {/* Auto-Ping on Create Checkbox */}
+          {!device && status !== 'MAINTENANCE' && (
+            <div className="p-3.5 rounded-xl border border-emerald-200 dark:border-emerald-800/70 bg-emerald-50/70 dark:bg-emerald-950/25">
+              <label className="flex items-start space-x-2.5 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={autoPing}
+                  onChange={(e) => setAutoPing(e.target.checked)}
+                  className="mt-0.5 rounded text-emerald-600 focus:ring-emerald-500 h-4 w-4 cursor-pointer"
+                />
+                <div className="space-y-0.5">
+                  <span className="text-xs font-bold text-emerald-900 dark:text-emerald-200 flex items-center space-x-1.5">
+                    <Zap className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                    <span>Ping / ตรวจสอบสถานะอัตโนมัติทันทีหลังเพิ่มอุปกรณ์</span>
+                  </span>
+                  <p className="text-[11px] text-emerald-800/80 dark:text-emerald-300/75 leading-relaxed">
+                    {autoPing
+                      ? 'ระบบจะทดสอบ Ping / ตรวจสถานะให้ทันทีหลังกดลงทะเบียน (ไม่ต้องกดปุ่ม Ping เอง)'
+                      : 'โหมดเพิ่มแล้ว Ping เอง: บันทึกอุปกรณ์ไว้ในสถานะ "รอตรวจสอบ" เพื่อรอให้คุณกดปุ่ม Ping ทดสอบด้วยตนเอง'}
+                  </p>
+                </div>
+              </label>
+            </div>
+          )}
+
           {/* Actions */}
           <div className="flex justify-end space-x-3 pt-3 border-t border-slate-200 dark:border-purple-900/50">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 dark:bg-[#1b1233] dark:hover:bg-[#281a4b] dark:text-purple-200 text-sm dark:border-purple-900/50 transition cursor-pointer"
+              disabled={isSubmitting}
+              className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 dark:bg-[#1b1233] dark:hover:bg-[#281a4b] dark:text-purple-200 text-sm dark:border-purple-900/50 transition cursor-pointer disabled:opacity-50"
             >
               ยกเลิก
             </button>
             <button
               type="submit"
-              className="px-5 py-2 rounded-xl bg-purple-700 hover:bg-purple-800 text-amber-200 border border-amber-400/50 text-sm font-semibold shadow-md dark:shadow-purple-950/40 transition cursor-pointer"
+              disabled={isSubmitting}
+              className="px-5 py-2 rounded-xl bg-purple-700 hover:bg-purple-800 disabled:opacity-70 text-amber-200 border border-amber-400/50 text-sm font-semibold shadow-md dark:shadow-purple-950/40 transition cursor-pointer flex items-center space-x-2"
             >
-              {device ? 'บันทึกการแก้ไข' : 'ลงทะเบียนอุปกรณ์'}
+              {isSubmitting && <Loader2 className="h-4 w-4 animate-spin text-amber-300" />}
+              <span>
+                {isSubmitting
+                  ? !device && autoPing && status !== 'MAINTENANCE'
+                    ? 'กำลังบันทึกและ Ping...'
+                    : 'กำลังบันทึก...'
+                  : device
+                  ? 'บันทึกการแก้ไข'
+                  : 'ลงทะเบียนอุปกรณ์'}
+              </span>
             </button>
           </div>
         </form>
