@@ -110,8 +110,8 @@ export const DeviceModal: React.FC<DeviceModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 bg-black/60 dark:bg-black/80 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="bg-white dark:bg-[#140e26] border border-slate-200 dark:border-purple-900/60 rounded-2xl max-w-xl w-full p-6 shadow-2xl max-h-[90vh] overflow-y-auto overscroll-contain">
-        <div className="flex items-center justify-between pb-4 border-b border-slate-200 dark:border-purple-900/60">
+      <div className="bg-white dark:bg-[#140e26] border border-slate-200 dark:border-purple-900/60 rounded-2xl max-w-xl w-full shadow-2xl max-h-[90vh] flex flex-col overflow-hidden">
+        <div className="flex items-center justify-between px-6 pt-5 pb-4 border-b border-slate-200 dark:border-purple-900/60 shrink-0">
           <h2 className="text-lg font-bold text-slate-900 dark:text-white flex items-center space-x-2">
             <Server className="h-5 w-5 text-purple-600 dark:text-amber-400" />
             <span>{device ? 'แก้ไขข้อมูลอุปกรณ์ (มรภ.บุรีรัมย์)' : 'ลงทะเบียนอุปกรณ์ใหม่ — มรภ.บุรีรัมย์'}</span>
@@ -124,7 +124,7 @@ export const DeviceModal: React.FC<DeviceModalProps> = ({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} autoComplete="off" className="space-y-4 mt-4">
+        <form onSubmit={handleSubmit} autoComplete="off" className="space-y-4 px-6 py-4 flex-1 min-h-0 overflow-y-auto overscroll-contain">
           {/* Device Name */}
           <div>
             <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">

@@ -34,32 +34,51 @@
     color: #fef08a;
   }
 
-  /* Custom BRU Scrollbar - Light */
+  /* Custom BRU Scrollbar - Modern Floating Pill (Light & Dark) */
+  @supports not selector(::-webkit-scrollbar) {
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: rgba(148, 163, 184, 0.55) transparent;
+    }
+    .dark *, html.dark * {
+      scrollbar-color: rgba(126, 34, 206, 0.55) transparent;
+    }
+  }
+
   ::-webkit-scrollbar {
-    width: 7px;
-    height: 7px;
+    width: 10px;
+    height: 10px;
   }
   ::-webkit-scrollbar-track {
-    background: #f1f5f9;
+    background: transparent;
+    margin: 6px 0;
+  }
+  ::-webkit-scrollbar-corner {
+    background: transparent;
   }
   ::-webkit-scrollbar-thumb {
-    background: #cbd5e1;
+    background-color: rgba(148, 163, 184, 0.55);
+    border: 2.5px solid transparent;
+    background-clip: content-box;
     border-radius: 9999px;
+    transition: background-color 0.2s ease;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: #5b137a;
+    background-color: rgba(91, 19, 122, 0.78);
   }
 
   /* Custom BRU Scrollbar - Dark */
   .dark ::-webkit-scrollbar-track, html.dark ::-webkit-scrollbar-track {
-    background: #0f0a1c;
+    background: transparent;
+    margin: 6px 0;
   }
   .dark ::-webkit-scrollbar-thumb, html.dark ::-webkit-scrollbar-thumb {
-    background: #3b1859;
-    border: 1px solid rgba(245, 158, 11, 0.2);
+    background-color: rgba(126, 34, 206, 0.55);
+    border: 2.5px solid transparent;
+    background-clip: content-box;
     border-radius: 9999px;
   }
   .dark ::-webkit-scrollbar-thumb:hover, html.dark ::-webkit-scrollbar-thumb:hover {
-    background: #5b137a;
+    background-color: rgba(168, 85, 247, 0.85);
   }
 }
