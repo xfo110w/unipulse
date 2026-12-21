@@ -1,9 +1,8 @@
 import React from 'react';
-import { Activity, Server, AlertTriangle, Building2, Sliders, RefreshCw, LogOut, ShieldCheck } from 'lucide-react';
+import { RefreshCw, LogOut } from 'lucide-react';
 import { DashboardStats, UserRole } from '../types';
 
 interface NavbarProps {
-  currentTab: string;
   setCurrentTab: (tab: string) => void;
   stats: DashboardStats | null;
   autoRefresh: boolean;
@@ -18,7 +17,6 @@ interface NavbarProps {
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
-  currentTab,
   setCurrentTab,
   stats,
   autoRefresh,
@@ -29,25 +27,14 @@ export const Navbar: React.FC<NavbarProps> = ({
   currentUser,
   userRole,
 }) => {
-  const navItems = [
-    { id: 'dashboard', label: 'ภาพรวม', en: 'Dashboard', icon: Activity },
-    { id: 'campus', label: 'ผังอาคาร', en: 'Campus', icon: Building2 },
-    { id: 'devices', label: 'อุปกรณ์', en: 'Devices', icon: Server, badge: stats?.total_devices },
-    { id: 'incidents', label: 'เหตุการณ์', en: 'Incidents', icon: AlertTriangle, badge: stats?.open_incidents_count, alert: (stats?.open_incidents_count || 0) > 0 },
-    { id: 'settings', label: 'ตั้งค่า & Telegram', icon: Sliders },
-    ...(userRole === 'SUPER_ADMIN'
-      ? [{ id: 'users', label: 'จัดการสิทธิ์ผู้ใช้', en: 'Users', icon: ShieldCheck }]
-      : []),
-  ];
-
   return (
     <header className="bg-white/95 border-b border-purple-100 text-slate-800 dark:bg-[#0f0a1c]/95 dark:border-purple-900/40 dark:text-white sticky top-0 z-40 backdrop-blur-md shadow-xs dark:shadow-lg dark:shadow-purple-950/30 transition-colors duration-200">
       {/* Top BRU Gold Line */}
       <div className="h-0.5 w-full bg-gradient-to-r from-purple-700 via-amber-400 to-purple-700" />
       
-      {/* Tier 1: University Identity & Controls Bar */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-14 border-b border-purple-100/60 dark:border-purple-950/50">
+      {/* Top Identity & Controls Bar */}
+      <div className="w-full px-4 sm:px-6">
+        <div className="flex items-center justify-between h-14">
           {/* Left Column: Logo & University Full Brand Name */}
           <div 
             className="flex items-center space-x-3 cursor-pointer shrink-0 group" 
@@ -156,46 +143,6 @@ export const Navbar: React.FC<NavbarProps> = ({
               <span>ออกจากระบบ</span>
             </button>
           </div>
-        </div>
-      </div>
-
-      {/* Tier 2: Dedicated Navigation Tab Bar - 100% Centered, Full Width, Zero Truncation */}
-      <div className="bg-slate-50/70 dark:bg-[#0c0817]/70 py-1.5 px-4 border-t border-purple-50/60 dark:border-purple-950/40">
-        <div className="max-w-7xl mx-auto flex items-center justify-center">
-          <nav className="flex items-center overflow-x-auto bg-white/90 dark:bg-[#150e28]/90 p-1 rounded-xl border border-slate-200/90 dark:border-purple-900/50 space-x-1.5 shadow-xs">
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              const isActive = currentTab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  onClick={() => setCurrentTab(item.id)}
-                  className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-all cursor-pointer ${
-                    isActive
-                      ? 'bg-gradient-to-r from-purple-700 to-purple-800 text-amber-200 border border-purple-600 font-semibold shadow-xs dark:from-purple-800/80 dark:to-purple-900/90 dark:text-amber-300 dark:border-amber-400/50 dark:shadow-[0_0_12px_rgba(245,158,11,0.2)]'
-                      : 'text-slate-600 hover:text-purple-900 hover:bg-slate-100 dark:text-slate-300 dark:hover:text-amber-200 dark:hover:bg-purple-950/60 border border-transparent'
-                  }`}
-                >
-                  <Icon className={`h-3.5 w-3.5 shrink-0 ${item.alert ? 'text-amber-500 animate-bounce' : isActive ? 'text-amber-300' : 'text-purple-700 dark:text-purple-300/80'}`} />
-                  <span>{item.label}</span>
-                  {item.en && <span className="text-[11px] opacity-75 font-normal">({item.en})</span>}
-                  {item.badge !== undefined && item.badge > 0 && (
-                    <span
-                      className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold font-mono ${
-                        item.alert
-                          ? 'bg-rose-500 text-white animate-pulse'
-                          : isActive
-                          ? 'bg-amber-400/20 text-amber-200 border border-amber-300/40 dark:text-amber-300'
-                          : 'bg-purple-100 text-purple-800 dark:bg-purple-950 dark:text-purple-300 border border-purple-200 dark:border-purple-800/60'
-                      }`}
-                    >
-                      {item.badge}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </nav>
         </div>
       </div>
     </header>

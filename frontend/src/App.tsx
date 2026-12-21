@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Sun, Moon } from 'lucide-react';
 import { Navbar } from './components/Navbar';
+import { Sidebar } from './components/Sidebar';
 import { DashboardView } from './components/DashboardView';
 import { CampusView } from './components/CampusView';
 import { DevicesView } from './components/DevicesView';
@@ -273,9 +274,8 @@ export function App() {
 
   return (
     <div className="min-h-screen bg-[#f8fafc] text-slate-800 dark:bg-[#0c0916] dark:text-slate-100 flex flex-col font-sans transition-colors duration-200 selection:bg-purple-600 selection:text-amber-200">
-      {/* Navigation Bar */}
+      {/* Top Header Bar */}
       <Navbar
-        currentTab={currentTab}
         setCurrentTab={setCurrentTab}
         stats={stats}
         autoRefresh={autoRefresh}
@@ -289,15 +289,25 @@ export function App() {
         userRole={currentUserRole}
       />
 
-      {/* Backend connection alert if error */}
-      {errorMsg && (
-        <div className="bg-rose-50 border-b border-rose-200 text-rose-700 dark:bg-rose-950/60 dark:border-rose-500/40 dark:text-rose-300 px-4 py-2.5 text-center text-xs flex items-center justify-center space-x-2">
-          <span>⚠️ {errorMsg} — กรุณาตรวจสอบว่ารัน backend server บนพอร์ต 8000 หรือไม่</span>
-        </div>
-      )}
+      {/* Body Layout: Left Icon Sidebar + Right Main & Footer */}
+      <div className="flex flex-1 min-h-0">
+        <Sidebar
+          currentTab={currentTab}
+          setCurrentTab={setCurrentTab}
+          stats={stats}
+          userRole={currentUserRole}
+        />
 
-      {/* Main Content Area */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        <div className="flex-1 flex flex-col min-w-0 pb-14 sm:pb-0">
+          {/* Backend connection alert if error */}
+          {errorMsg && (
+            <div className="bg-rose-50 border-b border-rose-200 text-rose-700 dark:bg-rose-950/60 dark:border-rose-500/40 dark:text-rose-300 px-4 py-2.5 text-center text-xs flex items-center justify-center space-x-2">
+              <span>⚠️ {errorMsg} — กรุณาตรวจสอบว่ารัน backend server บนพอร์ต 8000 หรือไม่</span>
+            </div>
+          )}
+
+          {/* Main Content Area */}
+          <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
         {currentTab === 'dashboard' && (
           <DashboardView
             stats={stats}
@@ -409,7 +419,7 @@ export function App() {
         onClick={() => setIsDarkMode(!isDarkMode)}
         aria-label={isDarkMode ? 'เปลี่ยนเป็นโหมดสว่าง (Light Mode)' : 'เปลี่ยนเป็นโหมดมืด (Dark Mode)'}
         title={isDarkMode ? 'เปลี่ยนเป็นโหมดสว่าง (Light Mode)' : 'เปลี่ยนเป็นโหมดมืด (Dark Mode)'}
-        className="fixed bottom-5 right-5 z-40 p-2.5 rounded-full bg-white/95 dark:bg-[#1a1130]/95 text-slate-700 dark:text-amber-300 border border-slate-300/80 dark:border-purple-800/80 shadow-lg hover:shadow-xl backdrop-blur-md transition-all duration-200 hover:scale-110 active:scale-95 cursor-pointer flex items-center justify-center group"
+        className="fixed bottom-16 sm:bottom-5 right-5 z-40 p-2.5 rounded-full bg-white/95 dark:bg-[#1a1130]/95 text-slate-700 dark:text-amber-300 border border-slate-300/80 dark:border-purple-800/80 shadow-lg hover:shadow-xl backdrop-blur-md transition-all duration-200 hover:scale-110 active:scale-95 cursor-pointer flex items-center justify-center group"
       >
         {isDarkMode ? (
           <Sun className="h-4 w-4 text-amber-400 group-hover:rotate-45 transition-transform" />
@@ -418,49 +428,51 @@ export function App() {
         )}
       </button>
 
-      {/* Footer - Buriram Rajabhat University */}
-      <footer className="border-t border-slate-200 bg-white dark:border-purple-900/40 dark:bg-[#090612] py-8 text-xs text-slate-600 dark:text-purple-200/60 mt-auto transition-colors duration-200">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row items-center justify-between gap-4">
-          <div className="flex items-center space-x-3 text-center md:text-left">
-            <img 
-              src="/bru-logo.png" 
-              alt="BRU Logo" 
-              className="h-8 w-auto hidden sm:block opacity-90"
-            />
-            <div>
-              <div className="font-semibold text-slate-900 dark:text-slate-200">
-                มหาวิทยาลัยราชภัฏบุรีรัมย์ (Buriram Rajabhat University)
+          {/* Footer - Buriram Rajabhat University */}
+          <footer className="border-t border-slate-200 bg-white dark:border-purple-900/40 dark:bg-[#090612] py-8 text-xs text-slate-600 dark:text-purple-200/60 mt-auto transition-colors duration-200">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row items-center justify-between gap-4">
+              <div className="flex items-center space-x-3 text-center md:text-left">
+                <img 
+                  src="/bru-logo.png" 
+                  alt="BRU Logo" 
+                  className="h-8 w-auto hidden sm:block opacity-90"
+                />
+                <div>
+                  <div className="font-semibold text-slate-900 dark:text-slate-200">
+                    มหาวิทยาลัยราชภัฏบุรีรัมย์ (Buriram Rajabhat University)
+                  </div>
+                  <div className="text-[11px] text-slate-500 dark:text-purple-300/50">
+                    439 ถนนจิระ ตำบลในเมือง อำเภอเมือง จังหวัดบุรีรัมย์ 31000 • ศูนย์คอมพิวเตอร์และเทคโนโลยีสารสนเทศ
+                  </div>
+                </div>
               </div>
-              <div className="text-[11px] text-slate-500 dark:text-purple-300/50">
-                439 ถนนจิระ ตำบลในเมือง อำเภอเมือง จังหวัดบุรีรัมย์ 31000 • ศูนย์คอมพิวเตอร์และเทคโนโลยีสารสนเทศ
+              <div className="flex flex-wrap items-center gap-x-2.5 sm:gap-x-3 gap-y-1 text-xs">
+                <a 
+                  href="https://www.bru.ac.th" 
+                  target="_blank" 
+                  rel="noreferrer" 
+                  className="text-purple-700 hover:text-purple-950 dark:text-amber-400 dark:hover:text-amber-300 transition-colors font-medium flex items-center space-x-1"
+                >
+                  <span>เว็บไซต์หลัก bru.ac.th</span>
+                </a>
+                <span className="text-slate-300 dark:text-purple-900">•</span>
+                <button
+                  onClick={() => setIsManualModalOpen(true)}
+                  className="text-purple-700 hover:text-purple-950 dark:text-amber-400 dark:hover:text-amber-300 transition-colors font-medium cursor-pointer"
+                >
+                  <span>คู่มือการใช้งานระบบ</span>
+                </button>
+                <span className="text-slate-300 dark:text-purple-900">•</span>
+                <a href="/docs" target="_blank" rel="noreferrer" className="text-slate-600 hover:text-purple-900 dark:text-purple-200/80 dark:hover:text-purple-200 transition-colors">
+                  API Docs
+                </a>
+                <span className="text-slate-300 dark:text-purple-900">•</span>
+                <span className="text-slate-400 dark:text-purple-300/40 font-mono">BRU UniPulse v1.0</span>
               </div>
             </div>
-          </div>
-          <div className="flex flex-wrap items-center gap-x-2.5 sm:gap-x-3 gap-y-1 text-xs">
-            <a 
-              href="https://www.bru.ac.th" 
-              target="_blank" 
-              rel="noreferrer" 
-              className="text-purple-700 hover:text-purple-950 dark:text-amber-400 dark:hover:text-amber-300 transition-colors font-medium flex items-center space-x-1"
-            >
-              <span>เว็บไซต์หลัก bru.ac.th</span>
-            </a>
-            <span className="text-slate-300 dark:text-purple-900">•</span>
-            <button
-              onClick={() => setIsManualModalOpen(true)}
-              className="text-purple-700 hover:text-purple-950 dark:text-amber-400 dark:hover:text-amber-300 transition-colors font-medium cursor-pointer"
-            >
-              <span>คู่มือการใช้งานระบบ</span>
-            </button>
-            <span className="text-slate-300 dark:text-purple-900">•</span>
-            <a href="/docs" target="_blank" rel="noreferrer" className="text-slate-600 hover:text-purple-900 dark:text-purple-200/80 dark:hover:text-purple-200 transition-colors">
-              API Docs
-            </a>
-            <span className="text-slate-300 dark:text-purple-900">•</span>
-            <span className="text-slate-400 dark:text-purple-300/40 font-mono">BRU UniPulse v1.0</span>
-          </div>
+          </footer>
         </div>
-      </footer>
+      </div>
     </div>
   );
 }
