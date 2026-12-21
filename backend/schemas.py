@@ -129,6 +129,52 @@ class DeviceRead(DeviceBase):
     def has_snmp_priv_key(self) -> bool:
         return bool(self.snmp_priv_key)
 
+
+class DeviceImportRow(BaseModel):
+    row_number: Optional[int] = None
+    name: str
+    category: str = "NETWORK_SWITCH"
+    asset_number: Optional[str] = None
+    brand: Optional[str] = None
+    model_name: Optional[str] = None
+    building_code: Optional[str] = None
+    building_id: Optional[int] = None
+    ip_address: str
+    port: Optional[int] = None
+    check_type: str = "PING"
+    check_interval: int = Field(30, ge=5, le=3600)
+    snmp_version: Optional[str] = "v2c"
+    snmp_community: Optional[str] = "public"
+    snmp_username: Optional[str] = None
+    snmp_security_level: Optional[str] = "authPriv"
+    snmp_auth_protocol: Optional[str] = "SHA"
+    snmp_auth_key: Optional[str] = None
+    snmp_priv_protocol: Optional[str] = "AES"
+    snmp_priv_key: Optional[str] = None
+    status: Optional[str] = "UNKNOWN"
+    is_simulation: bool = False
+    description: Optional[str] = None
+
+
+class DeviceBulkImportRequest(BaseModel):
+    devices: List[DeviceImportRow] = Field(..., min_length=1, max_length=500)
+    skip_duplicates: bool = True
+
+
+class DeviceImportErrorItem(BaseModel):
+    row: int
+    name: str
+    ip_address: str
+    reason: str
+
+
+class DeviceBulkImportResponse(BaseModel):
+    total_rows: int
+    created_count: int
+    skipped_count: int
+    failed_count: int
+    errors: List[DeviceImportErrorItem] = []
+
 class HealthLogRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: int

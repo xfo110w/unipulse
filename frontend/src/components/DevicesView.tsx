@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
 import { 
-  Search, Plus, Download, RefreshCw, Trash2, Edit3, 
+  Search, Plus, Download, Upload, RefreshCw, Trash2, Edit3, 
   Network, Wifi, Server, Tag, TrendingUp, Building2
 } from 'lucide-react';
 import { Device, Building } from '../types';
+import { exportDevicesToCsv } from '../utils/csvDevices';
+import { CsvImportModal } from './CsvImportModal';
 
 interface DevicesViewProps {
   devices: Device[];
@@ -15,6 +17,7 @@ interface DevicesViewProps {
   onDeleteDevice: (id: number) => void;
   onCheckDevice: (id: number) => void;
   onViewLogs: (device: Device) => void;
+  onRefreshDevices?: () => Promise<void> | void;
 }
 
 export const DevicesView: React.FC<DevicesViewProps> = ({
@@ -27,11 +30,13 @@ export const DevicesView: React.FC<DevicesViewProps> = ({
   onDeleteDevice,
   onCheckDevice,
   onViewLogs,
+  onRefreshDevices,
 }) => {
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
   const [selectedStatus, setSelectedStatus] = useState<string>('ALL');
   const [selectedBuilding, setSelectedBuilding] = useState<string>('ALL');
+  const [isImportModalOpen, setIsImportModalOpen] = useState<boolean>(false);
 
   const getCategoryIcon = (category: string) => {
     switch (category) {
@@ -61,55 +66,18 @@ export const DevicesView: React.FC<DevicesViewProps> = ({
     return matchSearch && matchCategory && matchStatus && matchBuilding;
   });
 
-  // Export CSV (using Blob to properly handle #, quotes, and Thai UTF-8 text)
+  // Export CSV (Thai local time, full asset columns, formula-injection safe)
   const handleExportCSV = () => {
-    const csvCell = (val: string | number | null | undefined) => {
-      const str = val == null ? '' : String(val);
-      return `"${str.replace(/"/g, '""')}"`;
-    };
-
-    const headers = [
-      'ID', 'Device Name', 'Category', 'Asset Number', 'Brand', 'Model',
-      'Building', 'IP Address', 'Port', 'Check Type', 'Status', 'Uptime',
-      'Latency (ms)', 'Last Seen'
-    ].join(',');
-
-    const rows = filteredDevices.map((d) => [
-      d.id,
-      csvCell(d.name),
-      csvCell(d.category),
-      csvCell(d.asset_number),
-      csvCell(d.brand),
-      csvCell(d.model_name),
-      csvCell(d.building?.name),
-      csvCell(d.ip_address),
-      d.port ?? '',
-      csvCell(d.check_type),
-      csvCell(d.status === 'ONLINE' ? 'UP' : d.status === 'OFFLINE' ? 'DOWN' : d.status),
-      csvCell(d.uptime_str),
-      d.response_time_ms ?? '',
-      csvCell(d.last_seen),
-    ].join(','));
-
-    const csvText = '\uFEFF' + [headers, ...rows].join('\r\n');
-    const blob = new Blob([csvText], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `campus_devices_export_${new Date().toISOString().slice(0, 10)}.csv`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
+    exportDevicesToCsv(filteredDevices);
   };
 
   return (
     <div className="space-y-6">
       {/* Top Header & Actions - BRU Themed */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="min-w-0">
           <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white flex items-center space-x-2.5">
-            <Network className="h-6 w-6 text-purple-700 dark:text-amber-400" />
+            <Network className="h-6 w-6 text-purple-700 dark:text-amber-400 shrink-0" />
             <span>ระบบตรวจสอบสถานะอุปกรณ์และเครือข่าย — มหาวิทยาลัยราชภัฏบุรีรัมย์</span>
           </h1>
           <p className="text-sm text-slate-500 dark:text-purple-200/70 mt-1">
@@ -117,21 +85,39 @@ export const DevicesView: React.FC<DevicesViewProps> = ({
           </p>
         </div>
 
-        <div className="flex items-center space-x-3">
-          <button
-            onClick={handleExportCSV}
-            className="flex items-center space-x-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 dark:bg-[#17102e] dark:hover:bg-[#251947] dark:text-purple-200 dark:border-purple-900/60 px-3.5 py-2 rounded-xl text-sm font-medium transition cursor-pointer shadow-xs"
-          >
-            <Download className="h-4 w-4 text-purple-700 dark:text-amber-400" />
-            <span>Export CSV</span>
-          </button>
+        <div className="flex items-center gap-2.5 shrink-0 flex-wrap sm:flex-nowrap">
+          {/* Grouped CSV Import / Export Toolbar */}
+          <div className="inline-flex items-center rounded-xl border border-slate-200 dark:border-purple-900/60 bg-white dark:bg-[#17102e] shadow-xs overflow-hidden divide-x divide-slate-200 dark:divide-purple-900/60">
+            {canEdit && (
+              <button
+                type="button"
+                onClick={() => setIsImportModalOpen(true)}
+                className="flex items-center space-x-1.5 hover:bg-purple-50 text-purple-800 dark:hover:bg-[#251947] dark:text-amber-300 px-3 py-2 text-xs sm:text-sm font-medium transition cursor-pointer whitespace-nowrap"
+                title="นำเข้าอุปกรณ์หลายรายการจากไฟล์ CSV"
+              >
+                <Upload className="h-4 w-4 text-purple-700 dark:text-amber-400 shrink-0" />
+                <span>Import CSV</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={handleExportCSV}
+              className="flex items-center space-x-1.5 hover:bg-slate-50 text-slate-700 dark:hover:bg-[#251947] dark:text-purple-200 px-3 py-2 text-xs sm:text-sm font-medium transition cursor-pointer whitespace-nowrap"
+              title="ส่งออกรายการอุปกรณ์ที่แสดงอยู่เป็นไฟล์ CSV (เวลาไทย)"
+            >
+              <Download className="h-4 w-4 text-purple-700 dark:text-amber-400 shrink-0" />
+              <span>Export CSV</span>
+            </button>
+          </div>
+
           {canEdit && (
             <button
+              type="button"
               onClick={onOpenAddModal}
-              className="flex items-center space-x-2 bg-gradient-to-r from-purple-700 to-purple-800 hover:from-purple-800 text-amber-200 border border-purple-600 px-4 py-2 rounded-xl text-sm font-medium transition shadow-md dark:shadow-purple-950/40 cursor-pointer"
+              className="flex items-center space-x-1.5 bg-gradient-to-r from-purple-700 to-purple-800 hover:from-purple-800 hover:to-purple-900 text-amber-200 border border-purple-600 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition shadow-md dark:shadow-purple-950/40 cursor-pointer whitespace-nowrap"
             >
-              <Plus className="h-4 w-4 text-amber-300" />
-              <span>เพิ่มอุปกรณ์ (Add Device)</span>
+              <Plus className="h-4 w-4 text-amber-300 shrink-0" />
+              <span>เพิ่มอุปกรณ์</span>
             </button>
           )}
         </div>
@@ -431,6 +417,16 @@ export const DevicesView: React.FC<DevicesViewProps> = ({
           </table>
         </div>
       </div>
+      {/* CSV Bulk Import Modal */}
+      {isImportModalOpen && (
+        <CsvImportModal
+          isOpen={isImportModalOpen}
+          onClose={() => setIsImportModalOpen(false)}
+          buildings={buildings}
+          existingDevices={devices}
+          onImported={() => onRefreshDevices?.()}
+        />
+      )}
     </div>
   );
 };

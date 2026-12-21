@@ -144,3 +144,44 @@ export interface DashboardStats {
   open_incidents_count: number;
   categories: CategoryCount[];
 }
+
+export interface DeviceImportRow {
+  row_number?: number;
+  name: string;
+  category?: string;
+  asset_number?: string | null;
+  brand?: string | null;
+  model_name?: string | null;
+  building_code?: string | null;
+  building_id?: number | null;
+  ip_address: string;
+  port?: number | null;
+  check_type?: string;
+  check_interval?: number;
+  snmp_version?: string | null;
+  snmp_community?: string | null;
+  snmp_username?: string | null;
+  snmp_security_level?: string | null;
+  snmp_auth_protocol?: string | null;
+  snmp_auth_key?: string | null;
+  snmp_priv_protocol?: string | null;
+  snmp_priv_key?: string | null;
+  status?: string | null;
+  is_simulation?: boolean;
+  description?: string | null;
+}
+
+export interface DeviceImportErrorItem {
+  row: number;
+  name: string;
+  ip_address: string;
+  reason: string;
+}
+
+export interface DeviceBulkImportResponse {
+  total_rows: number;
+  created_count: number;
+  skipped_count: number;
+  failed_count: number;
+  errors: DeviceImportErrorItem[];
+}

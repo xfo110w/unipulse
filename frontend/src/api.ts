@@ -10,6 +10,8 @@ import type {
   AuthorizedUser,
   CurrentUser,
   UserRole,
+  DeviceImportRow,
+  DeviceBulkImportResponse,
 } from './types';
 
 const BASE_URL = '/api/v1';
@@ -91,6 +93,22 @@ export const api = {
       const err = await res.json().catch(() => ({}));
       throw new Error(err.detail || 'Failed to delete device');
     }
+  },
+
+  async bulkImportDevices(
+    devices: DeviceImportRow[],
+    skipDuplicates = true
+  ): Promise<DeviceBulkImportResponse> {
+    const res = await authFetch(`${BASE_URL}/devices/bulk-import`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ devices, skip_duplicates: skipDuplicates }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(data.detail || 'ไม่สามารถนำเข้าข้อมูลอุปกรณ์ได้');
+    }
+    return data;
   },
 
   async checkDeviceNow(id: number): Promise<{ status: string; response_time_ms: number; message: string }> {

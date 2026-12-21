@@ -360,6 +360,7 @@ export function App() {
             onDeleteDevice={handleDeleteDevice}
             onCheckDevice={handleCheckDevice}
             onViewLogs={(device) => setViewingLogsDeviceId(device.id)}
+            onRefreshDevices={() => fetchData(false)}
           />
         )}
 
