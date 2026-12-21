@@ -87,7 +87,7 @@ export const DeviceLogsModal: React.FC<DeviceLogsModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 bg-black/60 dark:bg-black/80 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="bg-white dark:bg-[#140e28] border border-slate-200 dark:border-purple-900/60 rounded-2xl max-w-4xl w-full p-6 shadow-2xl max-h-[92vh] flex flex-col">
+      <div className="bg-white dark:bg-[#140e28] border border-slate-200 dark:border-purple-900/60 rounded-2xl max-w-4xl w-full p-6 shadow-2xl h-[88vh] max-h-[820px] flex flex-col">
         {/* Header */}
         <div className="flex items-start justify-between pb-4 border-b border-slate-200 dark:border-purple-900/60 shrink-0">
           <div>
@@ -255,7 +255,7 @@ export const DeviceLogsModal: React.FC<DeviceLogsModalProps> = ({
         </div>
 
         {/* Content Body */}
-        <div className="overflow-y-auto space-y-4 py-4 pr-1 flex-1">
+        <div className="overflow-y-auto space-y-4 py-4 pr-1 flex-1 min-h-0">
           {/* TAB 1: GRAPH VIEW */}
           {activeTab === 'GRAPH' && (
             <DeviceGraph
@@ -408,7 +408,7 @@ export const DeviceLogsModal: React.FC<DeviceLogsModalProps> = ({
                       }`}
                     >
                       <div className="flex items-start justify-between">
-                        <div>
+                        <div className="w-full">
                           <div className="flex items-center space-x-2">
                             <span
                               className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${

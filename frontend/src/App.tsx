@@ -414,22 +414,8 @@ export function App() {
         onClose={() => setIsManualModalOpen(false)}
       />
 
-      {/* Floating Small Dark/Light Mode Toggle Button */}
-      <button
-        onClick={() => setIsDarkMode(!isDarkMode)}
-        aria-label={isDarkMode ? 'เปลี่ยนเป็นโหมดสว่าง (Light Mode)' : 'เปลี่ยนเป็นโหมดมืด (Dark Mode)'}
-        title={isDarkMode ? 'เปลี่ยนเป็นโหมดสว่าง (Light Mode)' : 'เปลี่ยนเป็นโหมดมืด (Dark Mode)'}
-        className="fixed bottom-16 sm:bottom-5 right-5 z-40 p-2.5 rounded-full bg-white/95 dark:bg-[#1a1130]/95 text-slate-700 dark:text-amber-300 border border-slate-300/80 dark:border-purple-800/80 shadow-lg hover:shadow-xl backdrop-blur-md transition-all duration-200 hover:scale-110 active:scale-95 cursor-pointer flex items-center justify-center group"
-      >
-        {isDarkMode ? (
-          <Sun className="h-4 w-4 text-amber-400 group-hover:rotate-45 transition-transform" />
-        ) : (
-          <Moon className="h-4 w-4 text-purple-700 group-hover:-rotate-12 transition-transform" />
-        )}
-      </button>
-
           {/* Footer - Buriram Rajabhat University */}
-          <footer className="border-t border-slate-200 bg-white dark:border-purple-900/40 dark:bg-[#090612] py-8 text-xs text-slate-600 dark:text-purple-200/60 mt-auto transition-colors duration-200">
+          <footer className="border-t border-slate-200 bg-white dark:border-purple-900/40 dark:bg-[#090612] py-6 text-xs text-slate-600 dark:text-purple-200/60 mt-auto transition-colors duration-200">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row items-center justify-between gap-4">
               <div className="flex items-center space-x-3 text-center md:text-left">
                 <img 
@@ -446,7 +432,7 @@ export function App() {
                   </div>
                 </div>
               </div>
-              <div className="flex flex-wrap items-center gap-x-2.5 sm:gap-x-3 gap-y-1 text-xs">
+              <div className="flex flex-wrap items-center justify-center md:justify-end gap-x-2.5 sm:gap-x-3 gap-y-2 text-xs">
                 <a 
                   href="https://www.bru.ac.th" 
                   target="_blank" 
@@ -468,6 +454,19 @@ export function App() {
                 </a>
                 <span className="text-slate-300 dark:text-purple-900">•</span>
                 <span className="text-slate-400 dark:text-purple-300/40 font-mono">BRU UniPulse v1.0</span>
+                <button
+                  type="button"
+                  onClick={() => setIsDarkMode(!isDarkMode)}
+                  aria-label={isDarkMode ? 'เปลี่ยนเป็นโหมดสว่าง (Light Mode)' : 'เปลี่ยนเป็นโหมดมืด (Dark Mode)'}
+                  title={isDarkMode ? 'เปลี่ยนเป็นโหมดสว่าง (Light Mode)' : 'เปลี่ยนเป็นโหมดมืด (Dark Mode)'}
+                  className="ml-1 p-2 rounded-full bg-slate-100 hover:bg-purple-100 dark:bg-[#1a1130] dark:hover:bg-purple-900/60 text-slate-700 dark:text-amber-300 border border-slate-200 dark:border-purple-800/80 shadow-xs transition-all duration-200 hover:scale-105 active:scale-95 cursor-pointer flex items-center justify-center group"
+                >
+                  {isDarkMode ? (
+                    <Sun className="h-4 w-4 text-amber-400 group-hover:rotate-45 transition-transform" />
+                  ) : (
+                    <Moon className="h-4 w-4 text-purple-700 group-hover:-rotate-12 transition-transform" />
+                  )}
+                </button>
               </div>
             </div>
           </footer>
