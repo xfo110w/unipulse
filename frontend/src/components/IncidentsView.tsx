@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { AlertTriangle, CheckCircle, Clock, Check, UserCheck, Timer } from 'lucide-react';
 import { Incident } from '../types';
 import { formatThaiDateTime, formatThaiTime, formatDuration } from '../utils/date';
+import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 
 interface IncidentsViewProps {
   incidents: Incident[];
@@ -22,6 +23,8 @@ export const IncidentsView: React.FC<IncidentsViewProps> = ({
 
   const [resolveModalId, setResolveModalId] = useState<number | null>(null);
   const [resolveNote, setResolveNote] = useState('');
+
+  useBodyScrollLock(Boolean(ackModalId || resolveModalId));
 
   const filtered = incidents.filter((inc) => {
     if (filter === 'OPEN') return inc.status === 'OPEN' || inc.status === 'ACKNOWLEDGED';

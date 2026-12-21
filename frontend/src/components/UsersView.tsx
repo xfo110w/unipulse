@@ -6,6 +6,7 @@ import {
 import { AuthorizedUser, UserRole } from '../types';
 import { api } from '../api';
 import { formatThaiDateTime } from '../utils/date';
+import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 
 interface UsersViewProps {
   currentSsoUsername: string;
@@ -51,6 +52,8 @@ export const UsersView: React.FC<UsersViewProps> = ({ currentSsoUsername }) => {
   const [formActive, setFormActive] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [modalError, setModalError] = useState<string | null>(null);
+
+  useBodyScrollLock(isModalOpen);
 
   const loadUsers = useCallback(async () => {
     try {

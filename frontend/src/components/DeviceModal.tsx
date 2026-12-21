@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { X, Server, Building2, ShieldCheck, Lock, Key, Zap, Loader2 } from 'lucide-react';
 import { Device, Building } from '../types';
+import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 
 interface DeviceModalProps {
   isOpen: boolean;
@@ -50,6 +51,8 @@ export const DeviceModal: React.FC<DeviceModalProps> = ({
   const [isSimulation, setIsSimulation] = useState<boolean>(device?.is_simulation || false);
   const [autoPing, setAutoPing] = useState<boolean>(true);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+
+  useBodyScrollLock(isOpen);
 
   if (!isOpen) return null;
 
@@ -107,7 +110,7 @@ export const DeviceModal: React.FC<DeviceModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 bg-black/60 dark:bg-black/80 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="bg-white dark:bg-[#140e26] border border-slate-200 dark:border-purple-900/60 rounded-2xl max-w-xl w-full p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
+      <div className="bg-white dark:bg-[#140e26] border border-slate-200 dark:border-purple-900/60 rounded-2xl max-w-xl w-full p-6 shadow-2xl max-h-[90vh] overflow-y-auto overscroll-contain">
         <div className="flex items-center justify-between pb-4 border-b border-slate-200 dark:border-purple-900/60">
           <h2 className="text-lg font-bold text-slate-900 dark:text-white flex items-center space-x-2">
             <Server className="h-5 w-5 text-purple-600 dark:text-amber-400" />

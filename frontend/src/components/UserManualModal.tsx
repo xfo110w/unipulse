@@ -3,6 +3,7 @@ import {
   BookOpen, LayoutDashboard, MapPin, Server, AlertTriangle, 
   Sliders, X, ShieldCheck, Zap, Clock, Info, Check, Globe, Wrench
 } from 'lucide-react';
+import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 
 interface UserManualModalProps {
   isOpen: boolean;
@@ -14,6 +15,8 @@ type ManualTab = 'dashboard' | 'campus' | 'devices' | 'incidents' | 'settings';
 export const UserManualModal: React.FC<UserManualModalProps> = ({ isOpen, onClose }) => {
   const [activeTab, setActiveTab] = useState<ManualTab>('dashboard');
   const contentRef = React.useRef<HTMLDivElement>(null);
+
+  useBodyScrollLock(isOpen);
 
   const handleTabChange = (tab: ManualTab) => {
     setActiveTab(tab);

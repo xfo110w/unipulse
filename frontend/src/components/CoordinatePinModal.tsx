@@ -7,6 +7,7 @@ import { Building, CustomPin } from '../types';
 import { parseCoordinateInput } from '../utils/coordinateParser';
 import { geoToBlueprintPercent } from '../utils/geoToBlueprint';
 import { api } from '../api';
+import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 
 interface CoordinatePinModalProps {
   isOpen: boolean;
@@ -76,6 +77,8 @@ export const CoordinatePinModal: React.FC<CoordinatePinModalProps> = ({
   const [isResolvingLink, setIsResolvingLink] = useState<boolean>(false);
   const [isSaving, setIsSaving] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  useBodyScrollLock(isOpen);
 
   if (!isOpen) return null;
 
@@ -248,7 +251,7 @@ export const CoordinatePinModal: React.FC<CoordinatePinModalProps> = ({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-5 space-y-4 max-h-[82vh] overflow-y-auto">
+        <form onSubmit={handleSubmit} className="p-5 space-y-4 max-h-[82vh] overflow-y-auto overscroll-contain">
           {/* Smart Paste Input */}
           <div>
             <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1.5 flex items-center space-x-1.5">

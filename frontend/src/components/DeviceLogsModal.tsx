@@ -9,6 +9,7 @@ import { api } from '../api';
 import { formatThaiDateTime, formatDuration } from '../utils/date';
 import { DeviceGraph } from './DeviceGraph';
 import { analyzeDeviceIssue } from '../utils/diagnostics';
+import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 
 interface DeviceLogsModalProps {
   device: Device | null;
@@ -32,6 +33,8 @@ export const DeviceLogsModal: React.FC<DeviceLogsModalProps> = ({
   );
   const [logLimit, setLogLimit] = useState<number>(50);
   const [loading, setLoading] = useState(false);
+
+  useBodyScrollLock(Boolean(device));
 
   const loadData = useCallback(async (id: number, limit: number) => {
     setLoading(true);
@@ -255,7 +258,7 @@ export const DeviceLogsModal: React.FC<DeviceLogsModalProps> = ({
         </div>
 
         {/* Content Body */}
-        <div className="overflow-y-auto space-y-4 py-4 pr-1 flex-1 min-h-0">
+        <div className="overflow-y-auto overscroll-contain space-y-4 py-4 pr-1 flex-1 min-h-0">
           {/* TAB 1: GRAPH VIEW */}
           {activeTab === 'GRAPH' && (
             <DeviceGraph
