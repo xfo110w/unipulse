@@ -380,49 +380,198 @@ async def check_snmp_v3(
     timeout_sec: float = 2.5
 ) -> Tuple[bool, Optional[float], str, Optional[dict]]:
     """
-    Sends RFC 3414 SNMPv3 probe to query remote engine & uptime.
+    Executes full RFC 3414 / RFC 3826 SNMPv3 USM GetRequest for sysUpTime (1.3.6.1.2.1.1.3.0)
+    with real authentication (SHA/MD5) and encryption (AES-128/DES) using pysnmp.
     Returns: (is_online, latency_ms, message, telemetry_dict)
     """
-    start_time = time.perf_counter()
-    loop = asyncio.get_running_loop()
-    sock: Optional[socket.socket] = None
+    try:
+        from pysnmp.hlapi.v3arch.asyncio import (
+            ContextData,
+            ObjectIdentity,
+            ObjectType,
+            SnmpEngine,
+            Udp6TransportTarget,
+            UdpTransportTarget,
+            UsmUserData,
+            get_cmd,
+            usmAesCfb128Protocol,
+            usmDESPrivProtocol,
+            usmHMACMD5AuthProtocol,
+            usmHMACSHAAuthProtocol,
+            usmNoAuthProtocol,
+            usmNoPrivProtocol,
+        )
+    except ImportError as e:
+        return False, None, f"SNMP v3 library (pysnmp) not installed: {e}", None
 
-    packet = _build_snmp_v3_discovery()
+    clean_user = (username or "").strip()
+    if not clean_user:
+        return False, None, "SNMP v3 Error: กรุณาระบุ Username ของ SNMP v3", None
+
+    level = (sec_level or "authPriv").strip()
+    if level not in ("noAuthNoPriv", "authNoPriv", "authPriv"):
+        level = "authPriv"
+
+    auth_p_upper = (auth_proto or "SHA").strip().upper()
+    priv_p_upper = (priv_proto or "AES").strip().upper()
+
+    auth_protocol = usmNoAuthProtocol
+    priv_protocol = usmNoPrivProtocol
+    effective_auth_key: Optional[str] = None
+    effective_priv_key: Optional[str] = None
+
+    if level in ("authNoPriv", "authPriv"):
+        if not auth_key or len(auth_key) < 8:
+            return (
+                False,
+                None,
+                f"SNMP v3 ({level}) Error: Auth Password / Key ต้องมีอย่างน้อย 8 ตัวอักษรตามมาตรฐาน RFC 3414",
+                None,
+            )
+        auth_protocol = usmHMACMD5AuthProtocol if auth_p_upper == "MD5" else usmHMACSHAAuthProtocol
+        effective_auth_key = auth_key
+
+    if level == "authPriv":
+        if not priv_key or len(priv_key) < 8:
+            return (
+                False,
+                None,
+                "SNMP v3 (authPriv) Error: Privacy Password / Key ต้องมีอย่างน้อย 8 ตัวอักษรตามมาตรฐาน RFC 3414",
+                None,
+            )
+        priv_protocol = usmDESPrivProtocol if priv_p_upper == "DES" else usmAesCfb128Protocol
+        effective_priv_key = priv_key
+
+    loop = asyncio.get_running_loop()
+    snmp_engine: Optional[SnmpEngine] = None
+    discovered_engine_id: Optional[str] = None
 
     try:
         infos = await asyncio.wait_for(
             loop.getaddrinfo(host, port or 161, type=socket.SOCK_DGRAM),
             timeout=timeout_sec,
         )
-        family, socktype, proto, _, sockaddr = infos[0]
-        sock = socket.socket(family, socktype, proto)
-        sock.setblocking(False)
-        sock.connect(sockaddr)
-        sock.send(packet)
-        response_data = await asyncio.wait_for(loop.sock_recv(sock, 2048), timeout=timeout_sec)
+        family, _, _, _, sockaddr = infos[0]
+        resolved_ip = sockaddr[0]
+
+        if family == socket.AF_INET6:
+            transport = await Udp6TransportTarget.create(
+                (resolved_ip, port or 161),
+                timeout=timeout_sec,
+                retries=0,
+            )
+        else:
+            transport = await UdpTransportTarget.create(
+                (resolved_ip, port or 161),
+                timeout=timeout_sec,
+                retries=0,
+            )
+
+        user_data = UsmUserData(
+            clean_user,
+            authKey=effective_auth_key,
+            privKey=effective_priv_key,
+            authProtocol=auth_protocol,
+            privProtocol=priv_protocol,
+        )
+
+        snmp_engine = SnmpEngine()
+
+        def _capture_engine_id(_engine, _execpoint, variables, _cbctx):
+            nonlocal discovered_engine_id
+            sec_id = variables.get("securityEngineId") or variables.get("contextEngineId")
+            if sec_id:
+                try:
+                    discovered_engine_id = sec_id.asOctets().hex()
+                except Exception:
+                    discovered_engine_id = str(sec_id)
+
+        snmp_engine.observer.register_observer(
+            _capture_engine_id,
+            "rfc3414.processIncomingMsg",
+            "rfc3412.receiveMessage:response",
+        )
+
+        # Measure actual network round-trip time (exclude local MIB/engine init overhead)
+        start_time = time.perf_counter()
+        error_indication, error_status, error_index, var_binds = await asyncio.wait_for(
+            get_cmd(
+                snmp_engine,
+                user_data,
+                transport,
+                ContextData(),
+                ObjectType(ObjectIdentity("1.3.6.1.2.1.1.3.0")),
+                lookupMib=False,
+            ),
+            timeout=timeout_sec + 1.5,
+        )
         latency = round((time.perf_counter() - start_time) * 1000, 2)
 
-        ok, telemetry, uptime_or_err = _parse_snmp_v3_response(response_data)
-        if ok and telemetry:
-            telemetry["username"] = username
-            telemetry["security_level"] = sec_level
-            telemetry["auth_protocol"] = auth_proto if sec_level != "noAuthNoPriv" else None
-            telemetry["priv_protocol"] = priv_proto if sec_level == "authPriv" else None
-            
-            eng_id_short = telemetry["engine_id"][:12] + "..." if len(telemetry["engine_id"]) > 12 else telemetry["engine_id"]
-            msg = f"SNMP v3 ({sec_level}) OK (User: {username}, EngineID: {eng_id_short}, Uptime: {uptime_or_err}, {latency:.1f} ms)"
-            return True, latency, msg, telemetry
-        else:
-            return False, latency, f"SNMP v3 Error: {uptime_or_err}", None
+        if error_indication:
+            err_str = str(error_indication)
+            lower_err = err_str.lower()
+            if "digest" in lower_err or "authentication" in lower_err:
+                return False, latency, f"SNMP v3 Auth Failed (รหัสผ่าน Auth Key ไม่ถูกต้อง): {err_str}", None
+            if "decrypt" in lower_err or "cipher" in lower_err:
+                return False, latency, f"SNMP v3 Decryption Failed (รหัสผ่าน Priv Key ไม่ถูกต้อง): {err_str}", None
+            if "unknown" in lower_err and "user" in lower_err:
+                return False, latency, f"SNMP v3 Unknown User ('{clean_user}' ไม่มีอยู่บนอุปกรณ์): {err_str}", None
+            if "timeout" in lower_err or "no snmp response" in lower_err:
+                return False, None, f"SNMP v3 Timed Out ({timeout_sec}s) on port {port or 161}", None
+            return False, latency, f"SNMP v3 ({level}) Error: {err_str}", None
+
+        if error_status:
+            err_detail = f"{error_status.prettyPrint()} at index {error_index}"
+            return False, latency, f"SNMP v3 Protocol Error: {err_detail}", None
+
+        if not var_binds:
+            return False, latency, "SNMP v3 Error: Empty response from device", None
+
+        _, val = var_binds[0]
+        try:
+            ticks = int(val)
+            sec = ticks / 100.0
+        except (TypeError, ValueError):
+            ticks = 0
+            sec = 0.0
+
+        days = int(sec // 86400)
+        hours = int((sec % 86400) // 3600)
+        mins = int((sec % 3600) // 60)
+        s = int(sec % 60)
+        uptime_str = f"{days}d {hours}h {mins}m {s}s" if days > 0 else f"{hours}h {mins}m {s}s"
+
+        eng_hex = discovered_engine_id or "verified-usm"
+        eng_short = eng_hex[:12] + "..." if len(eng_hex) > 12 else eng_hex
+
+        telemetry = {
+            "version": "v3",
+            "usm_verified": True,
+            "engine_id": eng_hex,
+            "username": clean_user,
+            "security_level": level,
+            "auth_protocol": auth_p_upper if level != "noAuthNoPriv" else None,
+            "priv_protocol": priv_p_upper if level == "authPriv" else None,
+            "uptime_seconds": int(sec),
+            "uptime_formatted": uptime_str,
+            "timeticks": ticks,
+        }
+        msg = (
+            f"SNMP v3 ({level}) USM OK "
+            f"(User: {clean_user}, EngineID: {eng_short}, Uptime: {uptime_str}, {latency:.1f} ms)"
+        )
+        return True, latency, msg, telemetry
+
     except asyncio.TimeoutError:
         return False, None, f"SNMP v3 Timed Out ({timeout_sec}s) on port {port or 161}", None
-    except ConnectionRefusedError:
-        return False, None, f"SNMP v3 Port {port or 161} Connection Refused", None
     except Exception as e:
         return False, None, f"SNMP v3 Error: {str(e)}", None
     finally:
-        if sock is not None:
-            sock.close()
+        if snmp_engine is not None:
+            try:
+                snmp_engine.close_dispatcher()
+            except Exception:
+                pass
 
 async def check_device_health(device) -> Tuple[bool, Optional[float], str, bool, Optional[dict]]:
     """

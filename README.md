@@ -278,13 +278,14 @@ BRU_SSO_VERIFY_SSL=false
 # --- Super Admin & Access Control (Strict Allowlist) ---
 # ใส่ชื่อผู้ใช้ BRU SSO ของ Super Admin ตั้งต้น (คั่นหลายคนด้วยจุลภาค ,)
 SUPER_ADMIN_USERS=your_bru_sso_username
+ALLOW_OFFLINE_LOGIN=false
 JWT_SECRET_KEY=
 JWT_EXPIRE_HOURS=24
 AGENT_API_KEY=
 ```
 **ขั้นตอนการเพิ่มสิทธิ์ผู้ใช้งานโดย Super Admin:**
 1. กำหนดชื่อผู้ใช้ BRU SSO ของผู้ดูแลระบบตั้งต้นใน `SUPER_ADMIN_USERS` (เช่น `user1,user2`)
-2. ส่วน `JWT_SECRET_KEY` สามารถ **เว้นว่างไว้ได้** (ระบบจะสุ่มสร้างและบันทึกไว้ใน `.jwt_secret` ให้อัตโนมัติ) และ `AGENT_API_KEY` เว้นว่างไว้หากใช้ `lab_pc_agent.py` แบบปกติ
+2. ส่วน `JWT_SECRET_KEY` สามารถ **เว้นว่างไว้ได้** (ระบบจะสุ่มสร้างและบันทึกไว้ใน `.jwt_secret` ให้อัตโนมัติ), `AGENT_API_KEY` เว้นว่างไว้หากใช้ `lab_pc_agent.py` แบบไม่ล็อกคีย์ (หรือส่งคู่กับ `--api-key`), และ `ALLOW_OFFLINE_LOGIN=false` เพื่อป้องกันการล็อกอินแบบไม่ผ่าน BRU SSO (เปิดเป็น `true` เฉพาะตอนต้องการทดสอบแบบ Offline)
 3. หลังเปิดเซิร์ฟเวอร์ ให้เข้าสู่ระบบด้วยบัญชีที่ตั้งไว้ใน `SUPER_ADMIN_USERS`
 4. กดไปที่แท็บ **"จัดการสิทธิ์ผู้ใช้ (Users)"** เพื่อเพิ่มชื่อผู้ใช้ BRU SSO คนอื่นๆ และกำหนดบทบาท (`SUPER_ADMIN`, `ADMIN`, `VIEWER`) หรือกดระงับสิทธิ์/เปิดใช้งานได้ทันที
 
@@ -314,8 +315,8 @@ python -m uvicorn backend.main:app --host 0.0.0.0 --port 8000 --reload
 เปิดเบราว์เซอร์ไปที่: **`http://127.0.0.1:8000`** *(ระบบจะสร้างฐานข้อมูลและอาคาร 1–110 ให้อัตโนมัติในการรันครั้งแรก)*
 
 ### คำสั่งจัดการฐานข้อมูลเพิ่มเติม (Database Utilities)
-- **เติมอาคาร 1–23 ในฐานข้อมูลเดิม:** `python seed_buildings.py`
-- **ล้างฐานข้อมูลให้สะอาด (คงอาคาร 1–23):** `python reset_db.py`
+- **ล้างฐานข้อมูลให้สะอาด (คงอาคาร 1–110 ตามผังแม่บท):** `python reset_db.py`
+- **เติมอาคาร 1–23 ในฐานข้อมูลเดิม (Legacy):** `python seed_buildings.py`
 - **นำเข้าข้อมูลตัวอย่างสำหรับสาธิต (Demo Devices & Logs):** `python -m backend.seed_data`
 
 ---
@@ -331,14 +332,31 @@ python -m uvicorn backend.main:app --host 0.0.0.0 --port 8000 --reload
 
 ---
 
-### การทดสอบที่ 2: จำลองสวิตช์ด้วย SNMP v2c (`mock_switch.py`)
-สคริปต์จำลองสวิตช์ที่รับคำสั่ง SNMP v2c บน `127.0.0.1` พอร์ต UDP 161:
-1. เปิด PowerShell อีกหน้าต่าง แล้วรันคำสั่ง:
+### การทดสอบที่ 2: จำลองสวิตช์ด้วย SNMP v2c และ SNMP v3 (USM — RFC 3414) (`mock_switch.py`)
+สคริปต์ `mock_switch.py` จำลองสวิตช์เครือข่ายจริงด้วย `pysnmp` รองรับทั้ง **SNMP v2c** และ **SNMP v3 (USM)** ที่ยืนยันตัวตน (SHA/MD5) และเข้ารหัสข้อมูล (AES-128/DES) ตามมาตรฐาน RFC 3414 พร้อมกันบนพอร์ตเดียว:
+
+1. **เปิด PowerShell อีกหน้าต่าง แล้วรันตัวจำลองสวิตช์:**
    ```powershell
-   python mock_switch.py
+   # แนะนำใช้พอร์ต 1161 เพื่อไม่ต้องเปิด PowerShell แบบ Administrator (หรือเว้น --port เพื่อใช้พอร์ต 161)
+   python mock_switch.py --port 1161
    ```
-2. เพิ่มอุปกรณ์ในเว็บโดยตั้งค่า IP เป็น `127.0.0.1`, วิธีตรวจ **`SNMP`**, พอร์ต `161`, Community `public`
-3. หากกด `Ctrl + C` เพื่อปิด `mock_switch.py` สถานะจะเปลี่ยนเป็น **DOWN**, เปิด Incident และแจ้งเตือนเข้า Telegram ทันที และจะกู้คืนเป็น **ONLINE** อัตโนมัติเมื่อเปิดสคริปต์ใหม่
+   *(สามารถกำหนดค่าเองเพิ่มเติมได้ เช่น `--community`, `--v3-user`, `--v3-security-level`, `--v3-auth-proto`, `--v3-auth-key`, `--v3-priv-proto`, `--v3-priv-key` — รหัสผ่าน SNMP v3 ต้องยาวอย่างน้อย 8 ตัวอักษรตาม RFC 3414)*
+
+2. **เลือกทดสอบได้ทั้ง 2 โปรโตคอลในหน้าเว็บ (ไม่ต้องติ๊กช่องโหมดจำลอง เพื่อให้ระบบยิงแพ็กเก็ตจริงไปหา `mock_switch.py`):**
+   - **แบบที่ 2.1 — ทดสอบ SNMP v2c:**
+     - IP Address: `127.0.0.1` | Port: `1161`
+     - วิธีตรวจ: **`SNMP`** → แท็บ **`SNMP v2c`** | Community String: `public`
+   - **แบบที่ 2.2 — ทดสอบ SNMP v3 (USM — ยืนยันตัวตน + เข้ารหัสจริง):**
+     - IP Address: `127.0.0.1` | Port: `1161`
+     - วิธีตรวจ: **`SNMP`** → แท็บ **`SNMP v3 (USM)`**
+     - Security Level: **`authPriv`** | Username: `admin`
+     - Auth Protocol: **`SHA`** | Auth Password / Key: `AuthPass123`
+     - Privacy Protocol: **`AES`** | Privacy Password / Key: `PrivPass123`
+   - กด **"ลงทะเบียนอุปกรณ์"** → ระบบจะแสดงสถานะ **`UP (ออนไลน์)`** พร้อม **Uptime ~14 วัน** และ `EngineID` จริงจากตัวจำลอง
+
+3. **ทดสอบความปลอดภัย & การแจ้งเตือน (Negative Test + Failover):**
+   - **ทดสอบกรอกรหัสผิด (USM Verification):** กดแก้ไขอุปกรณ์ SNMP v3 แล้วเปลี่ยน Auth Key หรือ Priv Key ให้ผิด 1 ตัว จากนั้นกดปุ่ม **Ping** → ระบบจะปฏิเสธการเชื่อมต่อจริงและแสดงสาเหตุชัดเจนในหน้าต่างวิเคราะห์ปัญหา (`SNMP v3 Auth Failed` หรือ `SNMP v3 Decryption Failed`)
+   - **ทดสอบอุปกรณ์ดับ & กู้คืน:** กด `Ctrl + C` เพื่อปิด `mock_switch.py` → เมื่อตรวจไม่พบครบ 2 รอบ สถานะจะเปลี่ยนเป็น **`DOWN`**, เปิด **Incident** และส่งแจ้งเตือนเข้า **Telegram** ทันที และจะกู้คืนเป็น **`UP`** พร้อมปิด Incident อัตโนมัติเมื่อเปิดสคริปต์ใหม่
 
 ---
 
@@ -424,9 +442,9 @@ unipulse/
 │   │   └── App.tsx              # Main application layout & polling
 │   └── package.json
 ├── mock_devices.py              # Interactive Switch (161) & WiFi AP (162) CLI simulator
-├── mock_switch.py               # Dedicated SNMP Switch simulator (supports v2c & v3, Port 161)
-├── seed_buildings.py            # สคริปต์เพิ่มอาคาร 1–23 เข้าฐานข้อมูลที่มีอยู่
-├── reset_db.py                  # สคริปต์ล้างฐานข้อมูลและสร้างอาคาร 1–23 เริ่มต้น
+├── mock_switch.py               # Dedicated SNMP Switch simulator (v2c & real RFC 3414 v3 USM)
+├── seed_buildings.py            # สคริปต์เพิ่มอาคาร 1–23 เข้าฐานข้อมูลที่มีอยู่ (Legacy)
+├── reset_db.py                  # สคริปต์ล้างฐานข้อมูลและสร้างอาคาร 1–110 เริ่มต้น
 ├── docker-compose.yml           # Production Docker deployment
 ├── Dockerfile                   # Multi-stage production container build
 ├── .env.example                 # Example environment file

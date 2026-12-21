@@ -23,12 +23,31 @@ export const analyzeDeviceIssue = (
 
   // 1. SNMP Failure
   if (checkType === 'SNMP') {
+    const isV3 = (device.snmp_version || 'v2c').toLowerCase() === 'v3';
+    const port = device.port || 161;
+    if (isV3) {
+      return {
+        severity: 'CRITICAL',
+        title: `ส่งคำสั่ง SNMP v3 (USM พอร์ต ${port}) ไปยังอุปกรณ์ไม่สำเร็จ`,
+        summary: logMsg || `SNMP v3 Timed Out / Authentication Failed on port ${port}`,
+        causes: [
+          `ชื่อผู้ใช้ SNMP v3 ("${device.snmp_username || 'admin'}"), ระดับความปลอดภัย (${device.snmp_security_level || 'authPriv'}), หรือรหัสผ่าน Auth/Privacy Key ไม่ตรงกับที่ตั้งไว้บนอุปกรณ์ (ต้องยาวอย่างน้อย 8 ตัวอักษรตามมาตรฐาน RFC 3414)`,
+          `โปรโตคอลยืนยันตัวตน (${device.snmp_auth_protocol || 'SHA'}) หรือการเข้ารหัส (${device.snmp_priv_protocol || 'AES'}) ไม่ตรงกับสวิตช์ปลายทาง`,
+          `อุปกรณ์ปลายทางไม่ได้เปิดใช้งาน SNMP v3 Service บนพอร์ต ${port} UDP หรือถูกบล็อกโดย ACL/Firewall`,
+          'เครื่องแม่ข่ายไม่ได้อยู่ในวง Management VLAN เดียวกับอุปกรณ์'
+        ],
+        recommendations: [
+          'ตรวจสอบ Username, Security Level, Auth Protocol/Key และ Privacy Protocol/Key ให้ตรงกับคอนฟิก SNMP v3 ของอุปกรณ์จริง',
+          '💡 วิธีแก้ด่วน: หากต้องการตรวจเช็คแค่สถานะออนไลน์ (UP/DOWN) ให้กด "แก้ไขอุปกรณ์" แล้วเปลี่ยนวิธีตรวจเป็น "PING" หรือ "SNMP v2c"'
+        ]
+      };
+    }
     return {
       severity: 'CRITICAL',
-      title: 'ส่งคำสั่ง SNMP v2c (พอร์ต 161) ไปยังอุปกรณ์ไม่สำเร็จ',
-      summary: logMsg || 'SNMP Timed Out on port 161',
+      title: `ส่งคำสั่ง SNMP v2c (พอร์ต ${port}) ไปยังอุปกรณ์ไม่สำเร็จ`,
+      summary: logMsg || `SNMP Timed Out on port ${port}`,
       causes: [
-        'ตัวสวิตช์หรือ Access Point ไม่ได้เปิดใช้งานบริการ SNMP Service (พอร์ต 161 UDP ปิดอยู่)',
+        `ตัวสวิตช์หรือ Access Point ไม่ได้เปิดใช้งานบริการ SNMP Service (พอร์ต ${port} UDP ปิดอยู่)`,
         `รหัส Community String ไม่ตรง (ปัจจุบันตั้งไว้เป็น "${device.snmp_community || 'public'}" แต่สวิตช์จริงอาจใช้รหัสเฉพาะขององค์กร)`,
         'สวิตช์จริงตั้งค่า Access Control List (ACL) อนุญาตให้เฉพาะ IP เครื่องแม่ข่ายของศูนย์คอมพิวเตอร์ดึงข้อมูลได้เท่านั้น',
         'เครื่องคอมพิวเตอร์ของคุณไม่ได้อยู่ในวง Management VLAN เดียวกับสวิตช์'

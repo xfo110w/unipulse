@@ -121,7 +121,7 @@ export const DeviceModal: React.FC<DeviceModalProps> = ({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4 mt-4">
+        <form onSubmit={handleSubmit} autoComplete="off" className="space-y-4 mt-4">
           {/* Device Name */}
           <div>
             <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
@@ -442,6 +442,8 @@ export const DeviceModal: React.FC<DeviceModalProps> = ({
                       <input
                         type="text"
                         required
+                        autoComplete="off"
+                        name="snmp_v3_username"
                         placeholder="เช่น admin, noc_snmp"
                         value={snmpUsername}
                         onChange={(e) => setSnmpUsername(e.target.value)}
@@ -455,6 +457,8 @@ export const DeviceModal: React.FC<DeviceModalProps> = ({
                       </label>
                       <input
                         type="number"
+                        autoComplete="off"
+                        name="snmp_v3_port"
                         placeholder="161"
                         value={port ?? ''}
                         onChange={(e) => setPort(e.target.value ? Number(e.target.value) : undefined)}
@@ -488,6 +492,8 @@ export const DeviceModal: React.FC<DeviceModalProps> = ({
                         </label>
                         <input
                           type="password"
+                          autoComplete="new-password"
+                          name="snmp_v3_auth_key"
                           placeholder={
                             device?.has_snmp_auth_key
                               ? '•••••••• (บันทึกไว้แล้ว — เว้นว่างหากไม่เปลี่ยน)'
@@ -526,6 +532,8 @@ export const DeviceModal: React.FC<DeviceModalProps> = ({
                         </label>
                         <input
                           type="password"
+                          autoComplete="new-password"
+                          name="snmp_v3_priv_key"
                           placeholder={
                             device?.has_snmp_priv_key
                               ? '•••••••• (บันทึกไว้แล้ว — เว้นว่างหากไม่เปลี่ยน)'
