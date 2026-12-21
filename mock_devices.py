@@ -68,8 +68,8 @@ def build_snmp_response(request_data: bytes, uptime_hundredths: int) -> bytes:
         t, vb, _ = read_tlv(vb_list, 0)
         t, oid, _ = read_tlv(vb, 0)
 
-        # Build response packet with sysUpTime (TimeTicks tag 0x43)
-        val_bytes = int(uptime_hundredths).to_bytes(4, 'big')
+        # Build response packet with sysUpTime (TimeTicks tag 0x43, 32-bit unsigned rollover)
+        val_bytes = (int(uptime_hundredths) & 0xFFFFFFFF).to_bytes(4, 'big')
         val_encoded = b'\x43' + encode_length(len(val_bytes)) + val_bytes
         oid_encoded = b'\x06' + encode_length(len(oid)) + oid
         res_vb = b'\x30' + encode_length(len(oid_encoded) + len(val_encoded)) + oid_encoded + val_encoded

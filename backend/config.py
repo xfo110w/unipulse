@@ -1,18 +1,31 @@
 import os
 import secrets
+import threading
 from pathlib import Path
+from typing import List, Optional
 from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 env_file = BASE_DIR / ".env"
-example_env = BASE_DIR / ".env.example"
 
-# โหลด .env เป็นหลัก หากไม่มีให้ fallback ไปหา .env.example เผื่อกรณีเผลอแก้ที่ไฟล์ตัวอย่าง
+_ENV_LOCK = threading.Lock()
+_LAST_ENV_MTIME: Optional[float] = None
+
+# โหลด .env เฉพาะครั้งแรกหรือเมื่อไฟล์ถูกแก้ไข (ไม่เขียนทับตัวแปรด้วย .env.example)
 def _load_env_file() -> None:
-    if env_file.exists():
-        load_dotenv(env_file, override=True)
-    elif example_env.exists():
-        load_dotenv(example_env, override=True)
+    global _LAST_ENV_MTIME
+    if not env_file.exists():
+        return
+    try:
+        mtime = env_file.stat().st_mtime
+    except OSError:
+        return
+    if _LAST_ENV_MTIME == mtime:
+        return
+    with _ENV_LOCK:
+        if _LAST_ENV_MTIME != mtime:
+            load_dotenv(env_file, override=True)
+            _LAST_ENV_MTIME = mtime
 
 _load_env_file()
 
@@ -106,5 +119,19 @@ class Settings:
         _load_env_file()
         raw_key = os.getenv("BRU_SSO_API_KEY", "").strip()
         return raw_key.strip("'\"")
+
+    @property
+    def ALLOW_OFFLINE_LOGIN(self) -> bool:
+        _load_env_file()
+        return os.getenv("ALLOW_OFFLINE_LOGIN", "false").strip().lower() in ("true", "1", "yes")
+
+    @property
+    def CORS_ORIGINS(self) -> List[str]:
+        _load_env_file()
+        raw = os.getenv("CORS_ORIGINS", "*").strip()
+        if not raw or raw == "*":
+            return ["*"]
+        origins = [o.strip() for o in raw.split(",") if o.strip()]
+        return origins or ["*"]
 
 settings = Settings()

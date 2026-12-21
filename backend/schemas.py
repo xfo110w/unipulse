@@ -1,6 +1,6 @@
 from datetime import datetime
 from typing import Optional, List, Any, Dict, Literal
-from pydantic import BaseModel, Field, ConfigDict
+from pydantic import BaseModel, Field, ConfigDict, computed_field
 
 # Building Schemas
 class BuildingBase(BaseModel):
@@ -84,7 +84,7 @@ class DeviceUpdate(BaseModel):
     port: Optional[int] = None
     mac_address: Optional[str] = None
     check_type: Optional[str] = None
-    check_interval: Optional[int] = None
+    check_interval: Optional[int] = Field(None, ge=5, le=3600)
     snmp_community: Optional[str] = None
     snmp_version: Optional[str] = None
     snmp_username: Optional[str] = None
@@ -114,6 +114,20 @@ class DeviceRead(DeviceBase):
     updated_at: datetime
     building: Optional[BuildingBase] = None
     room: Optional[RoomRead] = None
+
+    # Never expose SNMP v3 plaintext secrets in API responses
+    snmp_auth_key: Optional[str] = Field(default=None, exclude=True)
+    snmp_priv_key: Optional[str] = Field(default=None, exclude=True)
+
+    @computed_field
+    @property
+    def has_snmp_auth_key(self) -> bool:
+        return bool(self.snmp_auth_key)
+
+    @computed_field
+    @property
+    def has_snmp_priv_key(self) -> bool:
+        return bool(self.snmp_priv_key)
 
 class HealthLogRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import {
   MapPin, Link2, Navigation, X, CheckCircle2, AlertCircle,
   Loader2, Map as MapIcon, Globe, Sparkles
@@ -31,69 +31,51 @@ export const CoordinatePinModal: React.FC<CoordinatePinModalProps> = ({
   onPreviewLocation,
   onSaved,
 }) => {
-  const [rawInput, setRawInput] = useState('');
-  const [latStr, setLatStr] = useState('');
-  const [lngStr, setLngStr] = useState('');
-  const [name, setName] = useState('');
-  const [note, setNote] = useState('');
-  const [buildingId, setBuildingId] = useState<string>('');
-  const [showOnBlueprint, setShowOnBlueprint] = useState<boolean>(defaultShowOnBlueprint);
-  const [blueprintX, setBlueprintX] = useState<string>('');
-  const [blueprintY, setBlueprintY] = useState<string>('');
-  const [blueprintInBounds, setBlueprintInBounds] = useState<boolean>(true);
+  const initialBlueprint = (() => {
+    if (editingPin) {
+      if (editingPin.blueprint_x != null && editingPin.blueprint_y != null) {
+        return { x: String(editingPin.blueprint_x), y: String(editingPin.blueprint_y), inBounds: true };
+      }
+      const est = geoToBlueprintPercent(editingPin.lat, editingPin.lng);
+      return { x: String(est.x), y: String(est.y), inBounds: est.inBounds };
+    }
+    if (initialLat !== undefined && initialLng !== undefined) {
+      const est = geoToBlueprintPercent(initialLat, initialLng);
+      return { x: String(est.x), y: String(est.y), inBounds: est.inBounds };
+    }
+    return { x: '', y: '', inBounds: true };
+  })();
+
+  const [rawInput, setRawInput] = useState(
+    editingPin
+      ? `${editingPin.lat}, ${editingPin.lng}`
+      : initialLat !== undefined && initialLng !== undefined
+      ? `${initialLat}, ${initialLng}`
+      : ''
+  );
+  const [latStr, setLatStr] = useState(
+    editingPin ? String(editingPin.lat) : initialLat !== undefined ? String(initialLat) : ''
+  );
+  const [lngStr, setLngStr] = useState(
+    editingPin ? String(editingPin.lng) : initialLng !== undefined ? String(initialLng) : ''
+  );
+  const [name, setName] = useState(editingPin?.name || '');
+  const [note, setNote] = useState(editingPin?.note || '');
+  const [buildingId, setBuildingId] = useState<string>(
+    editingPin?.building_id ? String(editingPin.building_id) : ''
+  );
+  const [showOnBlueprint, setShowOnBlueprint] = useState<boolean>(
+    editingPin ? Boolean(editingPin.show_on_blueprint) : defaultShowOnBlueprint
+  );
+  const [blueprintX, setBlueprintX] = useState<string>(initialBlueprint.x);
+  const [blueprintY, setBlueprintY] = useState<string>(initialBlueprint.y);
+  const [blueprintInBounds, setBlueprintInBounds] = useState<boolean>(initialBlueprint.inBounds);
 
   const [parseStatus, setParseStatus] = useState<string | null>(null);
   const [needsRemote, setNeedsRemote] = useState<boolean>(false);
   const [isResolvingLink, setIsResolvingLink] = useState<boolean>(false);
   const [isSaving, setIsSaving] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!isOpen) return;
-    setErrorMsg(null);
-    setParseStatus(null);
-    setNeedsRemote(false);
-
-    if (editingPin) {
-      setRawInput(`${editingPin.lat}, ${editingPin.lng}`);
-      setLatStr(String(editingPin.lat));
-      setLngStr(String(editingPin.lng));
-      setName(editingPin.name);
-      setNote(editingPin.note || '');
-      setBuildingId(editingPin.building_id ? String(editingPin.building_id) : '');
-      setShowOnBlueprint(Boolean(editingPin.show_on_blueprint));
-      if (editingPin.blueprint_x != null && editingPin.blueprint_y != null) {
-        setBlueprintX(String(editingPin.blueprint_x));
-        setBlueprintY(String(editingPin.blueprint_y));
-        setBlueprintInBounds(true);
-      } else {
-        const est = geoToBlueprintPercent(editingPin.lat, editingPin.lng);
-        setBlueprintX(String(est.x));
-        setBlueprintY(String(est.y));
-        setBlueprintInBounds(est.inBounds);
-      }
-    } else {
-      const initLat = initialLat !== undefined ? String(initialLat) : '';
-      const initLng = initialLng !== undefined ? String(initialLng) : '';
-      setRawInput(initLat && initLng ? `${initLat}, ${initLng}` : '');
-      setLatStr(initLat);
-      setLngStr(initLng);
-      setName('');
-      setNote('');
-      setBuildingId('');
-      setShowOnBlueprint(defaultShowOnBlueprint);
-      if (initialLat !== undefined && initialLng !== undefined) {
-        const est = geoToBlueprintPercent(initialLat, initialLng);
-        setBlueprintX(String(est.x));
-        setBlueprintY(String(est.y));
-        setBlueprintInBounds(est.inBounds);
-      } else {
-        setBlueprintX('');
-        setBlueprintY('');
-        setBlueprintInBounds(true);
-      }
-    }
-  }, [isOpen, editingPin, initialLat, initialLng, defaultShowOnBlueprint]);
 
   if (!isOpen) return null;
 

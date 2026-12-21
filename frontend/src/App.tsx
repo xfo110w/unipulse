@@ -46,8 +46,13 @@ export function App() {
   // Modals
   const [isDeviceModalOpen, setIsDeviceModalOpen] = useState(false);
   const [editingDevice, setEditingDevice] = useState<Device | null>(null);
-  const [viewingLogsDevice, setViewingLogsDevice] = useState<Device | null>(null);
+  const [viewingLogsDeviceId, setViewingLogsDeviceId] = useState<number | null>(null);
   const [isManualModalOpen, setIsManualModalOpen] = useState(false);
+
+  const viewingLogsDevice =
+    viewingLogsDeviceId != null
+      ? devices.find((d) => d.id === viewingLogsDeviceId) ?? null
+      : null;
 
   // Theme state: defaults to 'light' (white background as requested), persists in localStorage
   const [isDarkMode, setIsDarkMode] = useState<boolean>(() => {
@@ -137,22 +142,40 @@ export function App() {
       .catch(() => {});
   }, [isLoggedIn]);
 
-  // Load all initial data
+  // Load all initial data (preserve existing UI data on transient network errors)
   const fetchData = useCallback(async (isSilent = false) => {
     if (!isSilent) setIsRefreshing(true);
     try {
-      const [statsData, devicesData, buildingsData, incidentsData] = await Promise.all([
-        api.getDashboardStats().catch(() => null),
-        api.getDevices().catch(() => []),
-        api.getBuildings().catch(() => []),
-        api.getIncidents().catch(() => []),
+      const [statsRes, devicesRes, buildingsRes, incidentsRes] = await Promise.allSettled([
+        api.getDashboardStats(),
+        api.getDevices(),
+        api.getBuildings(),
+        api.getIncidents(),
       ]);
 
-      if (statsData) setStats(statsData);
-      setDevices(devicesData);
-      setBuildings(buildingsData);
-      setIncidents(incidentsData);
-      setErrorMsg(null);
+      let anySucceeded = false;
+      if (statsRes.status === 'fulfilled') {
+        setStats(statsRes.value);
+        anySucceeded = true;
+      }
+      if (devicesRes.status === 'fulfilled') {
+        setDevices(devicesRes.value);
+        anySucceeded = true;
+      }
+      if (buildingsRes.status === 'fulfilled') {
+        setBuildings(buildingsRes.value);
+        anySucceeded = true;
+      }
+      if (incidentsRes.status === 'fulfilled') {
+        setIncidents(incidentsRes.value);
+        anySucceeded = true;
+      }
+
+      if (anySucceeded) {
+        setErrorMsg(null);
+      } else {
+        setErrorMsg('ไม่สามารถเชื่อมต่อกับเซิร์ฟเวอร์ Backend ได้');
+      }
     } catch (err: any) {
       console.error('Error fetching data:', err);
       setErrorMsg('ไม่สามารถเชื่อมต่อกับเซิร์ฟเวอร์ Backend ได้');
@@ -162,9 +185,11 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    if (isLoggedIn) {
-      fetchData();
-    }
+    if (!isLoggedIn) return;
+    const timer = window.setTimeout(() => {
+      void fetchData();
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [fetchData, isLoggedIn]);
 
   // Periodic Auto-refresh (pause while adding/editing a device or when logged out)
@@ -286,7 +311,7 @@ export function App() {
             }}
             onNavigateTab={setCurrentTab}
             onCheckDevice={handleCheckDevice}
-            onViewLogs={(device) => setViewingLogsDevice(device)}
+            onViewLogs={(device) => setViewingLogsDeviceId(device.id)}
             onEditDevice={(device) => {
               setEditingDevice(device);
               setIsDeviceModalOpen(true);
@@ -300,12 +325,11 @@ export function App() {
             devices={devices}
             canEdit={canEdit}
             onCheckDevice={handleCheckDevice}
-            onSelectDevice={(d) => setViewingLogsDevice(d)}
+            onSelectDevice={(d) => setViewingLogsDeviceId(d.id)}
             onEditDevice={(device) => {
               setEditingDevice(device);
               setIsDeviceModalOpen(true);
             }}
-            onRefresh={() => fetchData(true)}
           />
         )}
 
@@ -325,7 +349,7 @@ export function App() {
             }}
             onDeleteDevice={handleDeleteDevice}
             onCheckDevice={handleCheckDevice}
-            onViewLogs={(device) => setViewingLogsDevice(device)}
+            onViewLogs={(device) => setViewingLogsDeviceId(device.id)}
           />
         )}
 
@@ -346,28 +370,34 @@ export function App() {
       </main>
 
       {/* Modals */}
-      <DeviceModal
-        isOpen={isDeviceModalOpen}
-        onClose={() => {
-          setIsDeviceModalOpen(false);
-          setEditingDevice(null);
-        }}
-        onSave={handleSaveDevice}
-        device={editingDevice}
-        buildings={buildings}
-      />
+      {isDeviceModalOpen && (
+        <DeviceModal
+          key={editingDevice ? `edit-${editingDevice.id}` : 'new-device'}
+          isOpen={isDeviceModalOpen}
+          onClose={() => {
+            setIsDeviceModalOpen(false);
+            setEditingDevice(null);
+          }}
+          onSave={handleSaveDevice}
+          device={editingDevice}
+          buildings={buildings}
+        />
+      )}
 
-      <DeviceLogsModal
-        device={viewingLogsDevice}
-        canEdit={canEdit}
-        onClose={() => setViewingLogsDevice(null)}
-        onCheckDevice={handleCheckDevice}
-        onEditDevice={(device) => {
-          setViewingLogsDevice(null);
-          setEditingDevice(device);
-          setIsDeviceModalOpen(true);
-        }}
-      />
+      {viewingLogsDevice && (
+        <DeviceLogsModal
+          key={`logs-${viewingLogsDevice.id}`}
+          device={viewingLogsDevice}
+          canEdit={canEdit}
+          onClose={() => setViewingLogsDeviceId(null)}
+          onCheckDevice={handleCheckDevice}
+          onEditDevice={(device) => {
+            setViewingLogsDeviceId(null);
+            setEditingDevice(device);
+            setIsDeviceModalOpen(true);
+          }}
+        />
+      )}
 
       <UserManualModal
         isOpen={isManualModalOpen}

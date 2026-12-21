@@ -49,19 +49,23 @@ export const DeviceGraph: React.FC<DeviceGraphProps> = ({
     let offlineCount = 0;
     let warningCount = 0;
     let latencySum = 0;
+    let latencyCount = 0;
     let minLat = Infinity;
     let maxLat = 0;
 
     for (const log of chronLogs) {
-      if (log.status === 'ONLINE') {
+      if (log.status === 'ONLINE' || log.status === 'WARNING') {
         onlineCount++;
-        const lat = log.response_time_ms || 0;
-        latencySum += lat;
-        if (lat < minLat) minLat = lat;
-        if (lat > maxLat) maxLat = lat;
-        if (lat > 100) warningCount++;
-      } else if (log.status === 'WARNING') {
-        warningCount++;
+        if (log.response_time_ms != null) {
+          const lat = log.response_time_ms;
+          latencySum += lat;
+          latencyCount++;
+          if (lat < minLat) minLat = lat;
+          if (lat > maxLat) maxLat = lat;
+          if (lat > 150 || log.status === 'WARNING') warningCount++;
+        } else if (log.status === 'WARNING') {
+          warningCount++;
+        }
       } else if (log.status === 'OFFLINE') {
         offlineCount++;
       }
@@ -71,7 +75,7 @@ export const DeviceGraph: React.FC<DeviceGraphProps> = ({
       ? Number((((chronLogs.length - offlineCount) / chronLogs.length) * 100).toFixed(1))
       : 100;
 
-    const avgLatency = onlineCount > 0 ? Number((latencySum / onlineCount).toFixed(1)) : 0;
+    const avgLatency = latencyCount > 0 ? Number((latencySum / latencyCount).toFixed(1)) : 0;
     const finalMin = minLat === Infinity ? 0 : Number(minLat.toFixed(1));
     const finalMax = Number(maxLat.toFixed(1));
 
@@ -130,7 +134,7 @@ export const DeviceGraph: React.FC<DeviceGraphProps> = ({
         log,
         index: i,
         isOffline: log.status === 'OFFLINE',
-        isWarning: (log.response_time_ms || 0) > 100 || log.status === 'WARNING',
+        isWarning: (log.response_time_ms ?? 0) > 150 || log.status === 'WARNING',
       };
     });
   }, [chronLogs, plotWidth, plotHeight, yMax]);
@@ -253,7 +257,7 @@ export const DeviceGraph: React.FC<DeviceGraphProps> = ({
               {stats.minLatency}
             </span>
             <span className="text-xs text-slate-400">/</span>
-            <span className={`text-base font-bold font-mono ${stats.maxLatency > 100 ? 'text-amber-600 dark:text-amber-400' : 'text-slate-700 dark:text-slate-300'}`}>
+            <span className={`text-base font-bold font-mono ${stats.maxLatency > 150 ? 'text-amber-600 dark:text-amber-400' : 'text-slate-700 dark:text-slate-300'}`}>
               {stats.maxLatency}
             </span>
             <span className="text-xs text-slate-500 dark:text-slate-400">ms</span>
@@ -483,7 +487,11 @@ export const DeviceGraph: React.FC<DeviceGraphProps> = ({
                   <div className="flex items-baseline space-x-2">
                     <span className="text-slate-400 text-[11px]">ความเร็ว (Latency):</span>
                     <span className="text-sm font-bold font-mono text-emerald-400">
-                      {hoveredPoint.isOffline ? 'ไม่ตอบสนอง (Timeout)' : `${hoveredPoint.log.response_time_ms?.toFixed(1)} ms`}
+                      {hoveredPoint.isOffline
+                        ? 'ไม่ตอบสนอง (Timeout)'
+                        : hoveredPoint.log.response_time_ms != null
+                        ? `${hoveredPoint.log.response_time_ms.toFixed(1)} ms`
+                        : '—'}
                     </span>
                   </div>
 
@@ -511,7 +519,7 @@ export const DeviceGraph: React.FC<DeviceGraphProps> = ({
               <div className="flex items-center gap-1 w-full h-3">
                 {chronLogs.map((log, idx) => {
                   const isOff = log.status === 'OFFLINE';
-                  const isWarn = (log.response_time_ms || 0) > 100 || log.status === 'WARNING';
+                  const isWarn = (log.response_time_ms ?? 0) > 150 || log.status === 'WARNING';
                   const isHover = hoveredIndex === idx;
 
                   return (
@@ -541,7 +549,7 @@ export const DeviceGraph: React.FC<DeviceGraphProps> = ({
                   </span>
                   <span className="inline-flex items-center space-x-1">
                     <span className="h-2 w-2 rounded-full bg-amber-500" />
-                    <span>หน่วง (&gt;100ms)</span>
+                    <span>หน่วง (&gt;150ms)</span>
                   </span>
                   <span className="inline-flex items-center space-x-1">
                     <span className="h-2 w-2 rounded-full bg-rose-500" />

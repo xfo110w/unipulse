@@ -23,6 +23,8 @@ services:
       - BRU_SSO_LOGIN_URL=${BRU_SSO_LOGIN_URL:-https://sso.bru.ac.th/api/login}
       - BRU_SSO_VERIFY_SSL=${BRU_SSO_VERIFY_SSL:-false}
       - SUPER_ADMIN_USERS=${SUPER_ADMIN_USERS:-}
+      - ALLOW_OFFLINE_LOGIN=${ALLOW_OFFLINE_LOGIN:-false}
+      - CORS_ORIGINS=${CORS_ORIGINS:-*}
       - JWT_SECRET_KEY=${JWT_SECRET_KEY:-}
       - JWT_EXPIRE_HOURS=${JWT_EXPIRE_HOURS:-24}
       - AGENT_API_KEY=${AGENT_API_KEY:-}

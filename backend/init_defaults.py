@@ -119,24 +119,31 @@ BUILDINGS_DATA = [
 def ensure_default_buildings(sync_conn):
     """
     Ensures all 110 Buildings/Locations from Drawing A-02 exist in the database.
-    Updates existing records (1-23) to official master titles and inserts missing records (24-110).
+    Inserts missing records without colliding on unique building codes.
     Preserves device foreign keys and existing building IDs.
     """
     now_str = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
     for b_id, code, name, desc in BUILDINGS_DATA:
-        existing = sync_conn.execute(
-            text("SELECT id FROM buildings WHERE id = :id"),
+        existing_by_id = sync_conn.execute(
+            text("SELECT id, code FROM buildings WHERE id = :id"),
             {"id": b_id}
         ).fetchone()
 
-        if existing:
-            # Update building name, code, description to match Drawing A-02
+        existing_by_code = sync_conn.execute(
+            text("SELECT id FROM buildings WHERE code = :code"),
+            {"code": code}
+        ).fetchone()
+
+        if existing_by_id:
+            # Skip code update if another row already owns this code
+            if existing_by_code and existing_by_code[0] != b_id:
+                continue
             sync_conn.execute(
                 text("UPDATE buildings SET name = :name, code = :code, description = :desc WHERE id = :id"),
                 {"id": b_id, "name": name, "code": code, "desc": desc}
             )
-        else:
-            # Insert new building with exact ID
+        elif not existing_by_code:
+            # Insert new building with exact ID only if code is free
             sync_conn.execute(
                 text("INSERT INTO buildings (id, name, code, description, created_at) VALUES (:id, :name, :code, :desc, :now)"),
                 {"id": b_id, "name": name, "code": code, "desc": desc, "now": now_str}

@@ -1,3 +1,4 @@
+import asyncio
 import json
 from datetime import datetime
 from typing import List, Optional
@@ -6,13 +7,14 @@ from sqlalchemy import select, desc
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from backend.alerts.telegram_notify import dispatch_device_alert
 from backend.auth_utils import require_admin, require_viewer, verify_agent_access
 from backend.database import get_db
 from backend.models import Device, HealthLog, Building, Room, Incident
 from backend.schemas import (
     DeviceCreate, DeviceUpdate, DeviceRead, HealthLogRead, TelemetryPush, IncidentRead
 )
-from backend.monitor.scheduler import process_device_check
+from backend.monitor.scheduler import format_uptime_duration, process_device_check
 from backend.security import validate_device_ip
 
 router = APIRouter(prefix="/api/v1/devices", tags=["Devices"])
@@ -112,8 +114,16 @@ async def update_device(device_id: int, payload: DeviceUpdate, db: AsyncSession 
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=err_msg)
 
     update_data = payload.model_dump(exclude_unset=True)
+    prev_building_id = device.building_id
     for key, value in update_data.items():
+        # Preserve existing SNMP v3 secrets if omitted/empty during edit
+        if key in ("snmp_auth_key", "snmp_priv_key") and (value is None or (isinstance(value, str) and not value.strip())):
+            continue
         setattr(device, key, value)
+
+    # Clear stale room reference if building changed and room_id wasn't explicitly set
+    if "building_id" in update_data and update_data["building_id"] != prev_building_id and "room_id" not in update_data:
+        device.room_id = None
         
     device.updated_at = datetime.utcnow()
     await db.commit()
@@ -152,29 +162,75 @@ async def trigger_manual_check(device_id: int, _=Depends(require_admin)):
 @router.post("/{device_id}/telemetry")
 async def push_telemetry(device_id: int, telemetry: TelemetryPush, db: AsyncSession = Depends(get_db), _=Depends(verify_agent_access)):
     """API for PC Lab or IoT Agents to report CPU, RAM, Disk, Temperature, and heartbeat."""
-    stmt = select(Device).where(Device.id == device_id)
+    stmt = (
+        select(Device)
+        .options(selectinload(Device.building), selectinload(Device.room))
+        .where(Device.id == device_id)
+    )
     result = await db.execute(stmt)
     device = result.scalar_one_or_none()
     if not device:
         raise HTTPException(status_code=404, detail="Device not found")
         
     now = datetime.utcnow()
+    prev_status = device.status
     device.status = "ONLINE"
     device.last_seen = now
     device.consecutive_failures = 0
     device.telemetry_data = json.dumps(telemetry.model_dump())
     device.response_time_ms = 1.0 # agent is directly connected
+
+    if not device.online_since or prev_status == "OFFLINE":
+        device.online_since = now
+
+    if telemetry.uptime_seconds is not None and telemetry.uptime_seconds >= 0:
+        device.uptime_str = format_uptime_duration(telemetry.uptime_seconds)
+    elif device.online_since:
+        device.uptime_str = format_uptime_duration((now - device.online_since).total_seconds())
+
+    pending_alert = None
+    if prev_status == "OFFLINE":
+        inc_stmt = (
+            select(Incident)
+            .where(Incident.device_id == device.id, Incident.status.in_(["OPEN", "ACKNOWLEDGED"]))
+            .order_by(desc(Incident.started_at))
+        )
+        open_incidents = (await db.execute(inc_stmt)).scalars().all()
+        latest_incident_id = open_incidents[0].id if open_incidents else None
+        for inc in open_incidents:
+            inc.status = "RESOLVED"
+            inc.resolved_at = now
+            inc.resolution_note = "ได้รับสัญญาณ Agent Heartbeat กลับมาเป็นปกติแล้ว (Auto-recovered)"
+
+        b_name = device.building.name if device.building else "ไม่ระบุอาคาร"
+        r_name = device.room.name if device.room else "ไม่ระบุห้อง"
+        pending_alert = {
+            "event_type": "RECOVERED",
+            "device_name": device.name,
+            "ip_address": device.ip_address,
+            "location_str": f"{b_name} - {r_name}",
+            "category": device.category,
+            "reason": "ได้รับ Agent Telemetry Heartbeat กลับมาปกติแล้ว",
+            "incident_id": latest_incident_id,
+        }
+
+    cpu_txt = f"{telemetry.cpu_percent}%" if telemetry.cpu_percent is not None else "N/A"
+    ram_txt = f"{telemetry.memory_percent}%" if telemetry.memory_percent is not None else "N/A"
     
     # Record health log
     log = HealthLog(
         device_id=device.id,
         status="ONLINE",
         response_time_ms=1.0,
-        message=f"Agent Telemetry: CPU {telemetry.cpu_percent or 0}%, RAM {telemetry.memory_percent or 0}%",
+        message=f"Agent Telemetry: CPU {cpu_txt}, RAM {ram_txt}",
         timestamp=now
     )
     db.add(log)
     await db.commit()
+
+    if pending_alert:
+        asyncio.create_task(dispatch_device_alert(**pending_alert))
+
     return {"status": "ok", "message": "Telemetry received"}
 
 @router.get("/{device_id}/logs", response_model=List[HealthLogRead])

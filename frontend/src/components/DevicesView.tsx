@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { 
   Search, Plus, Download, RefreshCw, Trash2, Edit3, 
-  Network, Wifi, Server, Tag, MapPin, TrendingUp, Building2
+  Network, Wifi, Server, Tag, TrendingUp, Building2
 } from 'lucide-react';
 import { Device, Building } from '../types';
 
@@ -61,34 +61,46 @@ export const DevicesView: React.FC<DevicesViewProps> = ({
     return matchSearch && matchCategory && matchStatus && matchBuilding;
   });
 
-  // Export CSV
+  // Export CSV (using Blob to properly handle #, quotes, and Thai UTF-8 text)
   const handleExportCSV = () => {
-    const headers = ['ID,Device Name,Category,Asset Number,Brand,Model,Building,IP Address,Port,Check Type,Status,Uptime,Latency (ms),Last Seen'];
+    const csvCell = (val: string | number | null | undefined) => {
+      const str = val == null ? '' : String(val);
+      return `"${str.replace(/"/g, '""')}"`;
+    };
+
+    const headers = [
+      'ID', 'Device Name', 'Category', 'Asset Number', 'Brand', 'Model',
+      'Building', 'IP Address', 'Port', 'Check Type', 'Status', 'Uptime',
+      'Latency (ms)', 'Last Seen'
+    ].join(',');
+
     const rows = filteredDevices.map((d) => [
       d.id,
-      `"${d.name.replace(/"/g, '""')}"`,
-      d.category,
-      `"${d.asset_number || ''}"`,
-      `"${d.brand || ''}"`,
-      `"${d.model_name || ''}"`,
-      `"${d.building?.name || ''}"`,
-      d.ip_address,
-      d.port || '',
-      d.check_type,
-      d.status === 'ONLINE' ? 'UP' : d.status === 'OFFLINE' ? 'DOWN' : d.status,
-      `"${d.uptime_str || ''}"`,
-      d.response_time_ms || '',
-      d.last_seen || '',
+      csvCell(d.name),
+      csvCell(d.category),
+      csvCell(d.asset_number),
+      csvCell(d.brand),
+      csvCell(d.model_name),
+      csvCell(d.building?.name),
+      csvCell(d.ip_address),
+      d.port ?? '',
+      csvCell(d.check_type),
+      csvCell(d.status === 'ONLINE' ? 'UP' : d.status === 'OFFLINE' ? 'DOWN' : d.status),
+      csvCell(d.uptime_str),
+      d.response_time_ms ?? '',
+      csvCell(d.last_seen),
     ].join(','));
 
-    const csvContent = 'data:text/csv;charset=utf-8,\uFEFF' + [headers, ...rows].join('\n');
-    const encodedUri = encodeURI(csvContent);
+    const csvText = '\uFEFF' + [headers, ...rows].join('\r\n');
+    const blob = new Blob([csvText], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `campus_devices_export_${new Date().toISOString().slice(0, 10)}.csv`);
+    link.href = url;
+    link.download = `campus_devices_export_${new Date().toISOString().slice(0, 10)}.csv`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    URL.revokeObjectURL(url);
   };
 
   return (
@@ -101,7 +113,7 @@ export const DevicesView: React.FC<DevicesViewProps> = ({
             <span>ระบบตรวจสอบสถานะอุปกรณ์และเครือข่าย — มหาวิทยาลัยราชภัฏบุรีรัมย์</span>
           </h1>
           <p className="text-sm text-slate-500 dark:text-purple-200/70 mt-1">
-            ศูนย์คอมพิวเตอร์และเทคโนโลยีสารสนเทศ มรภ.บุรีรัมย์ — สวิตช์เครือข่าย, WiFi Access Point, และเซิร์ฟเวอร์ ประจำอาคาร 1–23
+            ศูนย์คอมพิวเตอร์และเทคโนโลยีสารสนเทศ มรภ.บุรีรัมย์ — สวิตช์เครือข่าย, WiFi Access Point, และเซิร์ฟเวอร์ ประจำอาคาร 1–{buildings.length || 110}
           </p>
         </div>
 
@@ -151,6 +163,7 @@ export const DevicesView: React.FC<DevicesViewProps> = ({
             <option value="NETWORK_SWITCH">⚡ สวิตช์เครือข่าย (Network Switches)</option>
             <option value="ACCESS_POINT">📶 อุปกรณ์ไวไฟ (Access Points)</option>
             <option value="SERVER">🖥️ เซิร์ฟเวอร์ (Servers)</option>
+            <option value="OTHER">📦 อุปกรณ์อื่นๆ (Other)</option>
           </select>
 
           {/* Building Filter */}
@@ -321,12 +334,14 @@ export const DevicesView: React.FC<DevicesViewProps> = ({
 
                       {/* Uptime */}
                       <td className="px-4 py-4 text-xs font-mono">
-                        {isOnline ? (
+                        {isOnline || isWarning ? (
                           <div>
-                            <div className="text-emerald-600 dark:text-emerald-400 font-bold">
+                            <div className={isWarning ? 'text-amber-600 dark:text-amber-400 font-bold' : 'text-emerald-600 dark:text-emerald-400 font-bold'}>
                               {device.uptime_str || 'ออนไลน์'}
                             </div>
-                            <div className="text-[10px] text-slate-400">เปิดต่อเนื่อง</div>
+                            <div className="text-[10px] text-slate-400">
+                              {isWarning ? 'ออนไลน์ (Latency สูง)' : 'เปิดต่อเนื่อง'}
+                            </div>
                           </div>
                         ) : device.status === 'UNKNOWN' ? (
                           <div className="text-slate-500 dark:text-slate-400 font-medium">
@@ -345,7 +360,7 @@ export const DevicesView: React.FC<DevicesViewProps> = ({
 
                       {/* Latency */}
                       <td className="px-4 py-4 text-xs font-mono">
-                        {device.response_time_ms ? (
+                        {device.response_time_ms != null ? (
                           <span className={device.response_time_ms > 150 ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400'}>
                             {device.response_time_ms} ms
                           </span>

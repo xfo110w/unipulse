@@ -48,6 +48,8 @@ async def acknowledge_incident(incident_id: int, payload: IncidentAcknowledge, d
     incident = res.scalar_one_or_none()
     if not incident:
         raise HTTPException(status_code=404, detail="Incident not found")
+    if incident.status == "RESOLVED":
+        raise HTTPException(status_code=400, detail="เหตุการณ์นี้ถูกแก้ไขและปิดเคสแล้ว ไม่สามารถรับเรื่องซ้ำได้")
         
     incident.status = "ACKNOWLEDGED"
     incident.acknowledged_at = datetime.utcnow()
@@ -69,6 +71,8 @@ async def resolve_incident(incident_id: int, payload: IncidentResolve, db: Async
     incident = res.scalar_one_or_none()
     if not incident:
         raise HTTPException(status_code=404, detail="Incident not found")
+    if incident.status == "RESOLVED":
+        raise HTTPException(status_code=400, detail="เหตุการณ์นี้ถูกปิดเคสไปแล้ว")
         
     incident.status = "RESOLVED"
     incident.resolved_at = datetime.utcnow()

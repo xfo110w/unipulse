@@ -5,10 +5,7 @@ import {
   Navigation, ExternalLink, Edit3, Trash2
 } from 'lucide-react';
 import { Building, Device, CustomPin } from '../types';
-import { GOOGLE_MAP_PINS, GoogleMapPin } from '../data/googleMapPins';
-
-export { GOOGLE_MAP_PINS };
-export type { GoogleMapPin };
+import { GOOGLE_MAP_PINS } from '../data/googleMapPins';
 
 interface GoogleCampusMapProps {
   buildings: Building[];
@@ -77,15 +74,15 @@ export const GoogleCampusMap: React.FC<GoogleCampusMapProps> = ({
   const [isDraggingMap, setIsDraggingMap] = useState<boolean>(false);
   const dragStartRef = useRef<{ clientX: number; clientY: number; startWorldX: number; startWorldY: number } | null>(null);
 
-  // Focus & zoom onto target coordinates when jumping from GPS search/save
-  useEffect(() => {
-    if (focusTarget) {
-      setCenter({ lat: focusTarget.lat, lng: focusTarget.lng });
-      setZoomLevel((prev) => Math.max(prev, 18));
-      setActivePopupPinId(null);
-      setActiveCustomPinId(null);
-    }
-  }, [focusTarget]);
+  // Focus & zoom onto target coordinates when jumping from GPS search/save (derived during render)
+  const [prevFocusTs, setPrevFocusTs] = useState<number | null>(null);
+  if (focusTarget && focusTarget.ts !== prevFocusTs) {
+    setPrevFocusTs(focusTarget.ts);
+    setCenter({ lat: focusTarget.lat, lng: focusTarget.lng });
+    setZoomLevel((prev) => Math.max(prev, 18));
+    setActivePopupPinId(null);
+    setActiveCustomPinId(null);
+  }
 
   // Measure container size
   useEffect(() => {
@@ -167,15 +164,21 @@ export const GoogleCampusMap: React.FC<GoogleCampusMapProps> = ({
   const minZoom = 14;
   const maxZoom = 20;
 
-  // Mouse Wheel Zoom
-  const handleWheel = (e: React.WheelEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    if (e.deltaY < 0) {
-      setZoomLevel(prev => Math.min(prev + 1, maxZoom));
-    } else if (e.deltaY > 0) {
-      setZoomLevel(prev => Math.max(prev - 1, minZoom));
-    }
-  };
+  // Non-passive native wheel listener so preventDefault stops page scroll without console warnings
+  useEffect(() => {
+    const el = mapViewportRef.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      if (e.deltaY < 0) {
+        setZoomLevel((prev) => Math.min(prev + 1, maxZoom));
+      } else if (e.deltaY > 0) {
+        setZoomLevel((prev) => Math.max(prev - 1, minZoom));
+      }
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, []);
 
   const handleZoomIn = () => setZoomLevel(prev => Math.min(prev + 1, maxZoom));
   const handleZoomOut = () => setZoomLevel(prev => Math.max(prev - 1, minZoom));
@@ -280,7 +283,6 @@ export const GoogleCampusMap: React.FC<GoogleCampusMapProps> = ({
         onMouseMove={handleMouseMove}
         onMouseUp={handleMouseUp}
         onMouseLeave={handleMouseUp}
-        onWheel={handleWheel}
         className={`relative z-0 isolate w-full h-[520px] sm:h-[620px] bg-slate-950 overflow-hidden ${
           isDraggingMap ? 'cursor-grabbing' : 'cursor-grab'
         }`}
@@ -357,6 +359,7 @@ export const GoogleCampusMap: React.FC<GoogleCampusMapProps> = ({
 
             const bDevices = devices.filter(d => d.building_id === targetBuildingId);
             const hasOffline = bDevices.some(d => d.status === 'OFFLINE');
+            const hasWarning = bDevices.some(d => d.status === 'WARNING');
             const hasOnline = bDevices.some(d => d.status === 'ONLINE');
             const isSelected = selectedBuildingId === targetBuildingId;
             const isPopupOpen = activePopupPinId === pin.id;
@@ -389,6 +392,8 @@ export const GoogleCampusMap: React.FC<GoogleCampusMapProps> = ({
                       ? 'h-8 w-8 rounded-full bg-gradient-to-tr from-purple-700 via-purple-600 to-amber-500 text-white text-xs ring-3 ring-amber-400 shadow-xl scale-110'
                       : hasOffline
                       ? 'h-7 w-7 rounded-full bg-rose-600 text-white text-[11px] ring-2 ring-white shadow-lg animate-pulse'
+                      : hasWarning
+                      ? 'h-7 w-7 rounded-full bg-amber-500 text-slate-950 text-[11px] ring-2 ring-white shadow-md'
                       : hasOnline
                       ? 'h-7 w-7 rounded-full bg-emerald-600 text-white text-[11px] ring-2 ring-emerald-300 shadow-md'
                       : 'h-6 w-6 rounded-full bg-purple-900/90 hover:bg-purple-800 text-purple-100 text-[10px] border border-purple-400/60 shadow-md'
@@ -461,8 +466,26 @@ export const GoogleCampusMap: React.FC<GoogleCampusMapProps> = ({
                       {bDevices.slice(0, 2).map(d => (
                         <div key={d.id} className="text-[10px] text-slate-300 truncate flex items-center justify-between">
                           <span className="truncate">{d.name}</span>
-                          <span className={d.status === 'OFFLINE' ? 'text-rose-400 font-bold' : 'text-emerald-400'}>
-                            {d.status === 'OFFLINE' ? 'DOWN' : 'UP'}
+                          <span
+                            className={
+                              d.status === 'OFFLINE'
+                                ? 'text-rose-400 font-bold'
+                                : d.status === 'WARNING'
+                                ? 'text-amber-400 font-bold'
+                                : d.status === 'ONLINE'
+                                ? 'text-emerald-400'
+                                : 'text-slate-400'
+                            }
+                          >
+                            {d.status === 'ONLINE'
+                              ? 'UP'
+                              : d.status === 'OFFLINE'
+                              ? 'DOWN'
+                              : d.status === 'WARNING'
+                              ? 'WARN'
+                              : d.status === 'MAINTENANCE'
+                              ? 'MAINT'
+                              : 'WAIT'}
                           </span>
                         </div>
                       ))}

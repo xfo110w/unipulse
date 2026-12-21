@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { X, Server, Building2, ShieldCheck, Lock, Key, Zap, Loader2 } from 'lucide-react';
 import { Device, Building } from '../types';
 
@@ -17,95 +17,39 @@ export const DeviceModal: React.FC<DeviceModalProps> = ({
   device,
   buildings,
 }) => {
-  const [name, setName] = useState('');
-  const [category, setCategory] = useState('NETWORK_SWITCH');
-  const [assetNumber, setAssetNumber] = useState('');
-  const [brand, setBrand] = useState('');
-  const [modelName, setModelName] = useState('');
-  const [buildingId, setBuildingId] = useState<number | undefined>(undefined);
-  const [ipAddress, setIpAddress] = useState('');
-  const [port, setPort] = useState<number | undefined>(undefined);
-  const [checkType, setCheckType] = useState<'PING' | 'SNMP' | 'PORT' | 'HTTP' | 'PJLINK' | 'AGENT'>('PING');
-  const [snmpVersion, setSnmpVersion] = useState<'v2c' | 'v3'>('v2c');
-  const [snmpCommunity, setSnmpCommunity] = useState('public');
-  const [snmpUsername, setSnmpUsername] = useState('admin');
-  const [snmpSecurityLevel, setSnmpSecurityLevel] = useState<'noAuthNoPriv' | 'authNoPriv' | 'authPriv'>('authPriv');
-  const [snmpAuthProtocol, setSnmpAuthProtocol] = useState<'SHA' | 'MD5'>('SHA');
+  const [name, setName] = useState(device?.name || '');
+  const [category, setCategory] = useState(device?.category || 'NETWORK_SWITCH');
+  const [assetNumber, setAssetNumber] = useState(device?.asset_number || '');
+  const [brand, setBrand] = useState(device?.brand || '');
+  const [modelName, setModelName] = useState(device?.model_name || '');
+  const [buildingId, setBuildingId] = useState<number | undefined>(
+    device ? (device.building_id ?? undefined) : (buildings.length > 0 ? buildings[0].id : undefined)
+  );
+  const [ipAddress, setIpAddress] = useState(device?.ip_address || '');
+  const [port, setPort] = useState<number | undefined>(device?.port ?? undefined);
+  const [checkType, setCheckType] = useState<'PING' | 'SNMP' | 'PORT' | 'HTTP' | 'PJLINK' | 'AGENT'>(
+    device?.check_type || 'PING'
+  );
+  const [snmpVersion, setSnmpVersion] = useState<'v2c' | 'v3'>((device?.snmp_version as 'v2c' | 'v3') || 'v2c');
+  const [snmpCommunity, setSnmpCommunity] = useState(device?.snmp_community || 'public');
+  const [snmpUsername, setSnmpUsername] = useState(device?.snmp_username || 'admin');
+  const [snmpSecurityLevel, setSnmpSecurityLevel] = useState<'noAuthNoPriv' | 'authNoPriv' | 'authPriv'>(
+    (device?.snmp_security_level as 'noAuthNoPriv' | 'authNoPriv' | 'authPriv') || 'authPriv'
+  );
+  const [snmpAuthProtocol, setSnmpAuthProtocol] = useState<'SHA' | 'MD5'>(
+    (device?.snmp_auth_protocol as 'SHA' | 'MD5') || 'SHA'
+  );
   const [snmpAuthKey, setSnmpAuthKey] = useState('');
-  const [snmpPrivProtocol, setSnmpPrivProtocol] = useState<'AES' | 'DES'>('AES');
+  const [snmpPrivProtocol, setSnmpPrivProtocol] = useState<'AES' | 'DES'>(
+    (device?.snmp_priv_protocol as 'AES' | 'DES') || 'AES'
+  );
   const [snmpPrivKey, setSnmpPrivKey] = useState('');
-  const [checkInterval, setCheckInterval] = useState(30);
-  const [description, setDescription] = useState('');
-  const [status, setStatus] = useState<string>('UNKNOWN');
-  const [isSimulation, setIsSimulation] = useState<boolean>(false);
+  const [checkInterval, setCheckInterval] = useState(device?.check_interval || 30);
+  const [description, setDescription] = useState(device?.description || '');
+  const [status, setStatus] = useState<string>(device?.status || 'UNKNOWN');
+  const [isSimulation, setIsSimulation] = useState<boolean>(device?.is_simulation || false);
   const [autoPing, setAutoPing] = useState<boolean>(true);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
-
-  const prevIsOpenRef = React.useRef(false);
-  const prevDeviceIdRef = React.useRef<number | undefined>(undefined);
-
-  useEffect(() => {
-    if (!isOpen) {
-      prevIsOpenRef.current = false;
-      return;
-    }
-
-    const justOpened = !prevIsOpenRef.current;
-    const deviceChanged = device?.id !== prevDeviceIdRef.current;
-    prevIsOpenRef.current = true;
-    prevDeviceIdRef.current = device?.id;
-
-    // Only reset/initialize form when opening the modal or switching device being edited
-    if (justOpened || deviceChanged) {
-      if (device) {
-        setName(device.name);
-        setCategory(device.category || 'NETWORK_SWITCH');
-        setAssetNumber(device.asset_number || '');
-        setBrand(device.brand || '');
-        setModelName(device.model_name || '');
-        setBuildingId(device.building_id);
-        setIpAddress(device.ip_address);
-        setPort(device.port);
-        setCheckType(device.check_type);
-        setSnmpVersion((device.snmp_version as 'v2c' | 'v3') || 'v2c');
-        setSnmpCommunity(device.snmp_community || 'public');
-        setSnmpUsername(device.snmp_username || 'admin');
-        setSnmpSecurityLevel((device.snmp_security_level as any) || 'authPriv');
-        setSnmpAuthProtocol((device.snmp_auth_protocol as any) || 'SHA');
-        setSnmpAuthKey(device.snmp_auth_key || '');
-        setSnmpPrivProtocol((device.snmp_priv_protocol as any) || 'AES');
-        setSnmpPrivKey(device.snmp_priv_key || '');
-        setCheckInterval(device.check_interval || 30);
-        setDescription(device.description || '');
-        setStatus(device.status);
-        setIsSimulation(device.is_simulation || false);
-      } else {
-        setName('');
-        setCategory('NETWORK_SWITCH');
-        setAssetNumber('');
-        setBrand('');
-        setModelName('');
-        setBuildingId(buildings.length > 0 ? buildings[0].id : undefined);
-        setIpAddress('');
-        setPort(undefined);
-        setCheckType('PING');
-        setSnmpVersion('v2c');
-        setSnmpCommunity('public');
-        setSnmpUsername('admin');
-        setSnmpSecurityLevel('authPriv');
-        setSnmpAuthProtocol('SHA');
-        setSnmpAuthKey('');
-        setSnmpPrivProtocol('AES');
-        setSnmpPrivKey('');
-        setCheckInterval(30);
-        setDescription('');
-        setStatus('UNKNOWN');
-        setIsSimulation(false);
-        setAutoPing(true);
-      }
-      setIsSubmitting(false);
-    }
-  }, [isOpen, device]);
 
   if (!isOpen) return null;
 
@@ -120,16 +64,15 @@ export const DeviceModal: React.FC<DeviceModalProps> = ({
     if (isSubmitting) return;
     setIsSubmitting(true);
     try {
-      await onSave({
-        name,
+      const payload: Partial<Device> & { auto_ping?: boolean } = {
+        name: name.trim(),
         category,
-        asset_number: assetNumber.trim() || undefined,
-        brand: brand.trim() || undefined,
-        model_name: modelName.trim() || undefined,
-        building_id: buildingId,
-        room_id: undefined,
-        ip_address: ipAddress,
-        port: checkType === 'SNMP' && !port ? 161 : (port ? Number(port) : undefined),
+        asset_number: assetNumber.trim() || null,
+        brand: brand.trim() || null,
+        model_name: modelName.trim() || null,
+        building_id: buildingId ?? null,
+        ip_address: ipAddress.trim(),
+        port: checkType === 'SNMP' && !port ? 161 : (port != null ? Number(port) : null),
         check_type: checkType,
         check_interval: Number(checkInterval),
         snmp_version: checkType === 'SNMP' ? snmpVersion : undefined,
@@ -137,14 +80,24 @@ export const DeviceModal: React.FC<DeviceModalProps> = ({
         snmp_username: checkType === 'SNMP' && snmpVersion === 'v3' ? snmpUsername : undefined,
         snmp_security_level: checkType === 'SNMP' && snmpVersion === 'v3' ? snmpSecurityLevel : undefined,
         snmp_auth_protocol: checkType === 'SNMP' && snmpVersion === 'v3' && snmpSecurityLevel !== 'noAuthNoPriv' ? snmpAuthProtocol : undefined,
-        snmp_auth_key: checkType === 'SNMP' && snmpVersion === 'v3' && snmpSecurityLevel !== 'noAuthNoPriv' ? snmpAuthKey : undefined,
         snmp_priv_protocol: checkType === 'SNMP' && snmpVersion === 'v3' && snmpSecurityLevel === 'authPriv' ? snmpPrivProtocol : undefined,
-        snmp_priv_key: checkType === 'SNMP' && snmpVersion === 'v3' && snmpSecurityLevel === 'authPriv' ? snmpPrivKey : undefined,
-        description,
-        status: status as any,
+        description: description.trim() || null,
+        status: status as Device['status'],
         is_simulation: isSimulation,
         ...(!device ? { auto_ping: status === 'MAINTENANCE' ? false : autoPing } : {}),
-      });
+      };
+
+      // Only transmit SNMP v3 keys when non-empty (preserves stored secrets on edit)
+      if (checkType === 'SNMP' && snmpVersion === 'v3') {
+        if (snmpSecurityLevel !== 'noAuthNoPriv' && snmpAuthKey.trim()) {
+          payload.snmp_auth_key = snmpAuthKey.trim();
+        }
+        if (snmpSecurityLevel === 'authPriv' && snmpPrivKey.trim()) {
+          payload.snmp_priv_key = snmpPrivKey.trim();
+        }
+      }
+
+      await onSave(payload);
     } catch {
       // Error already surfaced by parent handler; keep modal open so user doesn't lose input
     } finally {
@@ -452,8 +405,9 @@ export const DeviceModal: React.FC<DeviceModalProps> = ({
                       </label>
                       <input
                         type="number"
-                        value={port || 161}
-                        onChange={(e) => setPort(Number(e.target.value))}
+                        placeholder="161"
+                        value={port ?? ''}
+                        onChange={(e) => setPort(e.target.value ? Number(e.target.value) : undefined)}
                         className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-1.5 text-xs text-slate-900 dark:text-white font-mono focus:outline-none focus:border-sky-500"
                       />
                     </div>
@@ -501,8 +455,9 @@ export const DeviceModal: React.FC<DeviceModalProps> = ({
                       </label>
                       <input
                         type="number"
-                        value={port || 161}
-                        onChange={(e) => setPort(Number(e.target.value))}
+                        placeholder="161"
+                        value={port ?? ''}
+                        onChange={(e) => setPort(e.target.value ? Number(e.target.value) : undefined)}
                         className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-1.5 text-xs text-slate-900 dark:text-white font-mono focus:outline-none focus:border-emerald-500"
                       />
                     </div>
@@ -533,7 +488,11 @@ export const DeviceModal: React.FC<DeviceModalProps> = ({
                         </label>
                         <input
                           type="password"
-                          placeholder="รหัสผ่านยืนยันตัวตน (Auth Passphrase)"
+                          placeholder={
+                            device?.has_snmp_auth_key
+                              ? '•••••••• (บันทึกไว้แล้ว — เว้นว่างหากไม่เปลี่ยน)'
+                              : 'รหัสผ่านยืนยันตัวตน (Auth Passphrase)'
+                          }
                           value={snmpAuthKey}
                           onChange={(e) => setSnmpAuthKey(e.target.value)}
                           className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-1.5 text-xs text-slate-900 dark:text-white font-mono focus:outline-none focus:border-emerald-500"
@@ -567,7 +526,11 @@ export const DeviceModal: React.FC<DeviceModalProps> = ({
                         </label>
                         <input
                           type="password"
-                          placeholder="รหัสผ่านเข้ารหัสข้อมูล (Priv Key)"
+                          placeholder={
+                            device?.has_snmp_priv_key
+                              ? '•••••••• (บันทึกไว้แล้ว — เว้นว่างหากไม่เปลี่ยน)'
+                              : 'รหัสผ่านเข้ารหัสข้อมูล (Priv Key)'
+                          }
                           value={snmpPrivKey}
                           onChange={(e) => setSnmpPrivKey(e.target.value)}
                           className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-1.5 text-xs text-slate-900 dark:text-white font-mono focus:outline-none focus:border-emerald-500"

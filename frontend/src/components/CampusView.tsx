@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { 
   Building2, AlertTriangle, 
-  Tv, Monitor, Server, Wifi, Network, X, Activity,
+  Tv, Monitor, Server, Wifi, Network, Activity,
   Zap, TrendingUp, Stethoscope, Edit3, RefreshCw, LayoutGrid
 } from 'lucide-react';
 import { Building, Device, CustomPin } from '../types';
@@ -14,10 +14,9 @@ interface CampusViewProps {
   buildings: Building[];
   devices: Device[];
   canEdit?: boolean;
-  onCheckDevice: (id: number) => void;
+  onCheckDevice: (id: number) => Promise<void> | void;
   onSelectDevice: (device: Device) => void;
   onEditDevice?: (device: Device) => void;
-  onRefresh?: () => void;
 }
 
 export const CampusView: React.FC<CampusViewProps> = ({
@@ -27,7 +26,6 @@ export const CampusView: React.FC<CampusViewProps> = ({
   onCheckDevice,
   onSelectDevice,
   onEditDevice,
-  onRefresh,
 }) => {
   const sortedBuildings = [...buildings].sort((a, b) => {
     const numA = parseInt(a.code, 10) || parseInt(a.name.replace(/\D/g, ''), 10) || a.id;
@@ -122,11 +120,12 @@ export const CampusView: React.FC<CampusViewProps> = ({
     }
   };
 
-  // Building Stats calculation
+  // Building Stats calculation (exclude MAINTENANCE & UNKNOWN from SLA denominator; WARNING is reachable)
   const bDevices = selectedBuilding ? devices.filter((d) => d.building_id === selectedBuilding.id) : [];
-  const bOnline = bDevices.filter((d) => d.status === 'ONLINE');
+  const bOnline = bDevices.filter((d) => d.status === 'ONLINE' || d.status === 'WARNING');
   const bOffline = bDevices.filter((d) => d.status === 'OFFLINE');
-  const bHealthPct = bDevices.length > 0 ? Math.round((bOnline.length / bDevices.length) * 100) : 100;
+  const bMonitored = bDevices.filter((d) => d.status !== 'MAINTENANCE' && d.status !== 'UNKNOWN');
+  const bHealthPct = bMonitored.length > 0 ? Math.round((bOnline.length / bMonitored.length) * 100) : 100;
 
   const validLatencies = bOnline
     .filter((d) => d.response_time_ms !== null && d.response_time_ms !== undefined)
@@ -185,7 +184,7 @@ export const CampusView: React.FC<CampusViewProps> = ({
               )}
               <span>•</span>
               <span className="text-slate-600 dark:text-slate-300">{d.check_type}</span>
-              {d.response_time_ms && (
+              {d.response_time_ms != null && (
                 <>
                   <span>•</span>
                   <span className="text-emerald-600 dark:text-emerald-400 font-bold">{d.response_time_ms}ms</span>
@@ -203,7 +202,9 @@ export const CampusView: React.FC<CampusViewProps> = ({
                 ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-500/20 dark:text-emerald-400 dark:border-emerald-500/30'
                 : d.status === 'WARNING'
                 ? 'bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-500/20 dark:text-amber-400 dark:border-amber-500/30'
-                : 'bg-rose-50 text-rose-700 border border-rose-200 dark:bg-rose-500/20 dark:text-rose-300 dark:border-rose-500/40 animate-pulse ring-1 ring-rose-500/40'
+                : d.status === 'OFFLINE'
+                ? 'bg-rose-50 text-rose-700 border border-rose-200 dark:bg-rose-500/20 dark:text-rose-300 dark:border-rose-500/40 animate-pulse ring-1 ring-rose-500/40'
+                : 'bg-slate-100 text-slate-700 border border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'
             }`}
           >
             {d.status === 'OFFLINE' ? (
@@ -553,14 +554,14 @@ export const CampusView: React.FC<CampusViewProps> = ({
 
                 {/* Critical Alert within this Building if any offline */}
                 {bOffline.length > 0 && (
-                  <div className="p-3.5 rounded-xl bg-rose-950/30 border border-rose-500/40 text-xs text-rose-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-md">
+                  <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800 dark:bg-rose-950/30 dark:border-rose-500/40 dark:text-rose-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs dark:shadow-md">
                     <div className="flex items-center space-x-2.5">
-                      <AlertTriangle className="h-5 w-5 text-rose-400 shrink-0 animate-pulse" />
+                      <AlertTriangle className="h-5 w-5 text-rose-600 dark:text-rose-400 shrink-0 animate-pulse" />
                       <div>
-                        <strong className="text-rose-100 text-sm">
+                        <strong className="text-rose-900 dark:text-rose-100 text-sm">
                           ตรวจพบสัญญาณขาดหาย {bOffline.length} จุดใน{selectedBuilding.name}!
                         </strong>
-                        <div className="text-slate-300 mt-0.5">
+                        <div className="text-rose-700 dark:text-slate-300 mt-0.5">
                           {bOffline.map(d => `${d.name} (${d.ip_address})`).join(', ')}
                         </div>
                       </div>
@@ -616,32 +617,35 @@ export const CampusView: React.FC<CampusViewProps> = ({
       )}
 
       {/* GPS / Google Maps Link Coordinate Pin Modal */}
-      <CoordinatePinModal
-        isOpen={isCoordModalOpen}
-        onClose={() => setIsCoordModalOpen(false)}
-        buildings={sortedBuildings}
-        editingPin={editingCustomPin}
-        initialLat={prefillCoord.lat}
-        initialLng={prefillCoord.lng}
-        defaultShowOnBlueprint={coordDefaultShowOnBlueprint}
-        onPreviewLocation={(coord) => {
-          setPreviewCoord(coord);
-          setGoogleFocusTarget({ lat: coord.lat, lng: coord.lng, ts: Date.now() });
-          setPreviousMapMode('google');
-          setViewMode('google');
-        }}
-        onSaved={(saved, isEdit) => {
-          setCustomPins((prev) =>
-            isEdit ? prev.map((p) => (p.id === saved.id ? saved : p)) : [saved, ...prev]
-          );
-          setPreviewCoord(null);
-          if (viewMode === 'google' || !saved.show_on_blueprint) {
-            setGoogleFocusTarget({ lat: saved.lat, lng: saved.lng, ts: Date.now() });
+      {isCoordModalOpen && (
+        <CoordinatePinModal
+          key={editingCustomPin ? `pin-${editingCustomPin.id}` : `new-pin-${prefillCoord.lat ?? ''}-${prefillCoord.lng ?? ''}-${coordDefaultShowOnBlueprint}`}
+          isOpen={isCoordModalOpen}
+          onClose={() => setIsCoordModalOpen(false)}
+          buildings={sortedBuildings}
+          editingPin={editingCustomPin}
+          initialLat={prefillCoord.lat}
+          initialLng={prefillCoord.lng}
+          defaultShowOnBlueprint={coordDefaultShowOnBlueprint}
+          onPreviewLocation={(coord) => {
+            setPreviewCoord(coord);
+            setGoogleFocusTarget({ lat: coord.lat, lng: coord.lng, ts: Date.now() });
             setPreviousMapMode('google');
             setViewMode('google');
-          }
-        }}
-      />
+          }}
+          onSaved={(saved, isEdit) => {
+            setCustomPins((prev) =>
+              isEdit ? prev.map((p) => (p.id === saved.id ? saved : p)) : [saved, ...prev]
+            );
+            setPreviewCoord(null);
+            if (viewMode === 'google' || !saved.show_on_blueprint) {
+              setGoogleFocusTarget({ lat: saved.lat, lng: saved.lng, ts: Date.now() });
+              setPreviousMapMode('google');
+              setViewMode('google');
+            }
+          }}
+        />
+      )}
     </div>
   );
 };

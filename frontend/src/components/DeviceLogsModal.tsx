@@ -1,8 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import { 
-  X, Activity, RefreshCw, CheckCircle2, XCircle, AlertTriangle, 
-  Clock, Tag, MapPin, ShieldAlert, Check, TrendingUp, Edit3,
-  Stethoscope, HelpCircle, CheckSquare, Wrench, Terminal, ShieldCheck, Building2
+  X, Activity, RefreshCw, CheckCircle2, AlertTriangle, 
+  Clock, Tag, ShieldAlert, Check, TrendingUp, Edit3,
+  Stethoscope, HelpCircle, CheckSquare, Terminal, ShieldCheck, Building2
 } from 'lucide-react';
 import { Device, HealthLog, Incident } from '../types';
 import { api } from '../api';
@@ -14,7 +14,7 @@ interface DeviceLogsModalProps {
   device: Device | null;
   canEdit?: boolean;
   onClose: () => void;
-  onCheckDevice: (id: number) => void;
+  onCheckDevice: (id: number) => Promise<void> | void;
   onEditDevice?: (device: Device) => void;
 }
 
@@ -33,16 +33,7 @@ export const DeviceLogsModal: React.FC<DeviceLogsModalProps> = ({
   const [logLimit, setLogLimit] = useState<number>(50);
   const [loading, setLoading] = useState(false);
 
-  useEffect(() => {
-    if (device) {
-      loadData(device.id, logLimit);
-      if (device.status === 'OFFLINE') {
-        setActiveTab('DIAGNOSIS');
-      }
-    }
-  }, [device, logLimit]);
-
-  const loadData = async (id: number, limit = logLimit) => {
+  const loadData = useCallback(async (id: number, limit: number) => {
     setLoading(true);
     try {
       const [logsData, incsData] = await Promise.all([
@@ -56,14 +47,40 @@ export const DeviceLogsModal: React.FC<DeviceLogsModalProps> = ({
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
-  const handleManualCheck = () => {
-    if (!device) return;
-    onCheckDevice(device.id);
-    setTimeout(() => {
-      loadData(device.id, logLimit);
-    }, 1500);
+  const deviceId = device?.id;
+
+  useEffect(() => {
+    if (!deviceId) return;
+    let cancelled = false;
+    Promise.all([
+      api.getDeviceLogs(deviceId, logLimit),
+      api.getDeviceIncidents(deviceId),
+    ])
+      .then(([logsData, incsData]) => {
+        if (!cancelled) {
+          setLogs(logsData);
+          setIncidents(incsData);
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) console.error(err);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [deviceId, logLimit]);
+
+  const handleManualCheck = async () => {
+    if (!device || loading) return;
+    setLoading(true);
+    try {
+      await onCheckDevice(device.id);
+      await loadData(device.id, logLimit);
+    } finally {
+      setLoading(false);
+    }
   };
 
   if (!device) return null;
@@ -160,7 +177,14 @@ export const DeviceLogsModal: React.FC<DeviceLogsModalProps> = ({
             <span>
               ระยะเวลาที่เปิดทำงานต่อเนื่อง (Uptime):{' '}
               <strong className="text-emerald-600 dark:text-emerald-400 font-mono text-sm">
-                {device.uptime_str || (device.status === 'ONLINE' ? 'ออนไลน์' : 'ดับอยู่')}
+                {device.uptime_str ||
+                  (device.status === 'ONLINE' || device.status === 'WARNING'
+                    ? 'ออนไลน์'
+                    : device.status === 'MAINTENANCE'
+                    ? 'พักตรวจชั่วคราว'
+                    : device.status === 'UNKNOWN'
+                    ? 'รอตรวจสอบ'
+                    : 'ดับอยู่')}
               </strong>
             </span>
           </div>
@@ -469,7 +493,7 @@ export const DeviceLogsModal: React.FC<DeviceLogsModalProps> = ({
                             </span>
                           </td>
                           <td className="px-4 py-2.5 font-mono">
-                            {log.response_time_ms ? `${log.response_time_ms.toFixed(1)} ms` : '—'}
+                            {log.response_time_ms != null ? `${log.response_time_ms.toFixed(1)} ms` : '—'}
                           </td>
                           <td className="px-4 py-2.5 text-slate-500 dark:text-slate-400 truncate max-w-xs">
                             {log.message || '—'}

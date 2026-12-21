@@ -31,7 +31,21 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ canEdit = true }) =>
   };
 
   useEffect(() => {
-    loadConfig();
+    let cancelled = false;
+    api
+      .getNotificationSettings()
+      .then((data) => {
+        if (!cancelled) setConfig(data);
+      })
+      .catch((err: any) => {
+        if (!cancelled) console.error('Error loading notification config:', err);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingConfig(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const handleTestTelegram = async () => {

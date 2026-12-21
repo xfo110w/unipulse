@@ -38,12 +38,14 @@ def read_tlv(data: bytes, offset: int):
     val = data[offset:offset+length]
     return tag, val, offset + length
 
-def build_snmp_response(request_data: bytes, uptime_hundredths: int) -> bytes:
+def build_snmp_response(request_data: bytes, uptime_hundredths: int, expected_community: str = "") -> bytes:
     try:
         tag, val, _ = read_tlv(request_data, 0)
         curr = 0
         t, ver, curr = read_tlv(val, curr)
         t, comm, curr = read_tlv(val, curr)
+        if expected_community and comm.decode("utf-8", errors="ignore") != expected_community:
+            return b""
         pdu_tag, pdu_val, _ = read_tlv(val, curr)
         pcurr = 0
         t, req_id, pcurr = read_tlv(pdu_val, pcurr)
@@ -53,8 +55,8 @@ def build_snmp_response(request_data: bytes, uptime_hundredths: int) -> bytes:
         t, vb, _ = read_tlv(vb_list, 0)
         t, oid, _ = read_tlv(vb, 0)
 
-        # Build response packet with sysUpTime (TimeTicks tag 0x43)
-        val_bytes = uptime_hundredths.to_bytes(4, 'big')
+        # Build response packet with sysUpTime (TimeTicks tag 0x43, 32-bit unsigned rollover)
+        val_bytes = (int(uptime_hundredths) & 0xFFFFFFFF).to_bytes(4, 'big')
         val_encoded = b'\x43' + encode_length(len(val_bytes)) + val_bytes
         oid_encoded = b'\x06' + encode_length(len(oid)) + oid
         res_vb = b'\x30' + encode_length(len(oid_encoded) + len(val_encoded)) + oid_encoded + val_encoded
@@ -189,10 +191,10 @@ def main():
                     response = build_snmp_v3_response(data, int(now_sec))
                     ver_str = "SNMP v3 (USM)"
                 else:
-                    response = build_snmp_response(data, uptime_ticks)
+                    response = build_snmp_response(data, uptime_ticks, expected_community=args.community)
                     ver_str = "SNMP v2c"
             except Exception:
-                response = build_snmp_response(data, uptime_ticks)
+                response = build_snmp_response(data, uptime_ticks, expected_community=args.community)
                 ver_str = "SNMP v2c"
 
             if response:

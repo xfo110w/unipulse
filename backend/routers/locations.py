@@ -1,7 +1,7 @@
-from datetime import datetime, timezone
+from datetime import datetime
 import re
 from typing import List, Optional, Tuple
-from urllib.parse import urlparse, unquote
+from urllib.parse import urljoin, urlparse, unquote
 from fastapi import APIRouter, Depends, HTTPException, status
 import httpx
 from sqlalchemy import select
@@ -53,7 +53,7 @@ async def delete_building(building_id: int, db: AsyncSession = Depends(get_db), 
     return None
 
 @router.get("/rooms", response_model=List[RoomRead])
-async def list_rooms(building_id: int = None, db: AsyncSession = Depends(get_db), _=Depends(require_viewer)):
+async def list_rooms(building_id: Optional[int] = None, db: AsyncSession = Depends(get_db), _=Depends(require_viewer)):
     stmt = select(Room).order_by(Room.floor, Room.name)
     if building_id:
         stmt = stmt.where(Room.building_id == building_id)
@@ -99,7 +99,7 @@ async def set_building_pin(payload: BuildingPinCreate, db: AsyncSession = Depend
     """Saves or updates custom pinned coordinate for a building"""
     stmt = select(BuildingPin).where(BuildingPin.building_id == payload.building_id)
     pin = (await db.execute(stmt)).scalar_one_or_none()
-    now = datetime.now(timezone.utc)
+    now = datetime.utcnow()
     if pin:
         pin.lat = payload.lat
         pin.lng = payload.lng
@@ -211,20 +211,49 @@ async def resolve_map_link(payload: MapLinkResolveRequest, _=Depends(require_adm
         )
 
     target_url = m_url.group(1)
-    parsed = urlparse(target_url)
-    host = (parsed.hostname or "").lower()
-    if host not in TRUSTED_MAP_HOSTS:
-        raise HTTPException(
-            status_code=400,
-            detail="รองรับเฉพาะลิงก์จาก Google Maps (maps.app.goo.gl, goo.gl, google.com/maps)"
-        )
+
+    def _validate_trusted_url(url_str: str) -> str:
+        parsed_url = urlparse(url_str)
+        if parsed_url.scheme not in ("http", "https"):
+            raise HTTPException(
+                status_code=400,
+                detail="รองรับเฉพาะลิงก์ HTTP/HTTPS จาก Google Maps เท่านั้น"
+            )
+        host = (parsed_url.hostname or "").lower()
+        if host not in TRUSTED_MAP_HOSTS:
+            raise HTTPException(
+                status_code=400,
+                detail="รองรับเฉพาะลิงก์จาก Google Maps (maps.app.goo.gl, goo.gl, google.com/maps)"
+            )
+        return url_str
+
+    current_url = _validate_trusted_url(target_url)
 
     try:
-        async with httpx.AsyncClient(follow_redirects=True, timeout=8.0) as client:
-            resp = await client.get(
-                target_url,
-                headers={"User-Agent": "Mozilla/5.0 (compatible; UniPulse/1.0)"}
-            )
+        async with httpx.AsyncClient(follow_redirects=False, timeout=8.0) as client:
+            resp = None
+            for _hop in range(6):
+                resp = await client.get(
+                    current_url,
+                    headers={"User-Agent": "Mozilla/5.0 (compatible; UniPulse/1.0)"}
+                )
+                if resp.is_redirect and resp.headers.get("location"):
+                    next_url = urljoin(current_url, resp.headers["location"])
+                    extracted_redirect = _extract_coords_from_text(next_url)
+                    if extracted_redirect:
+                        return MapLinkResolveResponse(
+                            lat=extracted_redirect[0],
+                            lng=extracted_redirect[1],
+                            resolved_url=next_url,
+                            source_type="google_maps_short_link"
+                        )
+                    current_url = _validate_trusted_url(next_url)
+                    continue
+                break
+
+            if resp is None:
+                raise HTTPException(status_code=502, detail="ไม่สามารถเปิดลิงก์ Google Maps ได้")
+
             final_url = str(resp.url)
             extracted = _extract_coords_from_text(final_url)
             if extracted:

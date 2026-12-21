@@ -66,8 +66,27 @@ export const UsersView: React.FC<UsersViewProps> = ({ currentSsoUsername }) => {
   }, []);
 
   useEffect(() => {
-    loadUsers();
-  }, [loadUsers]);
+    let cancelled = false;
+    api
+      .getUsers()
+      .then((data) => {
+        if (!cancelled) {
+          setUsers(data);
+          setErrorMsg(null);
+        }
+      })
+      .catch((err: any) => {
+        if (!cancelled) {
+          setErrorMsg(err.message || 'ไม่สามารถโหลดรายชื่อผู้ใช้งานได้');
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const openAddModal = () => {
     setEditingUser(null);

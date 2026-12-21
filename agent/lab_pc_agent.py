@@ -18,14 +18,17 @@ import json
 import urllib.request
 import urllib.error
 
+_PSUTIL_WARNED = False
+
 def get_system_stats():
+    global _PSUTIL_WARNED
     stats = {
         "hostname": platform.node(),
         "platform": platform.platform(),
-        "cpu_percent": 0.0,
-        "memory_percent": 0.0,
-        "disk_percent": 0.0,
-        "uptime_seconds": 0
+        "cpu_percent": None,
+        "memory_percent": None,
+        "disk_percent": None,
+        "uptime_seconds": None
     }
     
     # Try using psutil if installed, otherwise fallback to OS metrics
@@ -36,16 +39,10 @@ def get_system_stats():
         stats["disk_percent"] = psutil.disk_usage("/" if os.name != "nt" else "C:\\").percent
         stats["uptime_seconds"] = int(time.time() - psutil.boot_time())
     except ImportError:
-        # Fallback for Windows without external dependencies
-        if os.name == "nt":
-            try:
-                # Fallback cpu / ram approximation
-                stats["cpu_percent"] = 15.0
-                stats["memory_percent"] = 40.0
-                stats["disk_percent"] = 55.0
-            except Exception:
-                pass
-        else:
+        if not _PSUTIL_WARNED:
+            print("[!] psutil not installed — sending heartbeat without CPU/RAM/Disk metrics (install via: pip install psutil)")
+            _PSUTIL_WARNED = True
+        if os.name != "nt":
             # Fallback Linux /proc
             try:
                 with open("/proc/uptime", "r") as f:
@@ -55,7 +52,7 @@ def get_system_stats():
                 
     return stats
 
-def send_heartbeat(server_url: str, device_id: int, stats: dict):
+def send_heartbeat(server_url: str, device_id: int, stats: dict, api_key: str = ""):
     endpoint = f"{server_url.rstrip('/')}/api/v1/devices/{device_id}/telemetry"
     payload = json.dumps({
         "cpu_percent": stats.get("cpu_percent"),
@@ -67,17 +64,26 @@ def send_heartbeat(server_url: str, device_id: int, stats: dict):
             "platform": stats.get("platform")
         }
     }).encode("utf-8")
+
+    headers = {
+        "Content-Type": "application/json",
+        "User-Agent": "UniPulse-Agent/1.0",
+    }
+    if api_key:
+        headers["X-Agent-Key"] = api_key
     
     req = urllib.request.Request(
         endpoint,
         data=payload,
-        headers={"Content-Type": "application/json", "User-Agent": "UniPulse-Agent/1.0"}
+        headers=headers,
     )
     
     try:
         with urllib.request.urlopen(req, timeout=5) as response:
             if response.status == 200:
-                print(f"[{time.strftime('%Y-%m-%d %H:%M:%S')}] Heartbeat sent OK (CPU: {stats['cpu_percent']}%, RAM: {stats['memory_percent']}%)")
+                cpu_txt = f"{stats['cpu_percent']}%" if stats['cpu_percent'] is not None else "N/A"
+                ram_txt = f"{stats['memory_percent']}%" if stats['memory_percent'] is not None else "N/A"
+                print(f"[{time.strftime('%Y-%m-%d %H:%M:%S')}] Heartbeat sent OK (CPU: {cpu_txt}, RAM: {ram_txt})")
                 return True
     except urllib.error.URLError as e:
         print(f"[{time.strftime('%Y-%m-%d %H:%M:%S')}] Error sending heartbeat: {e}")
@@ -91,18 +97,21 @@ def main():
     parser.add_argument("--server", default="http://localhost:8000", help="Server URL (e.g. http://10.0.0.1:8000)")
     parser.add_argument("--device-id", type=int, required=True, help="Registered Device ID")
     parser.add_argument("--interval", type=int, default=30, help="Heartbeat interval in seconds (default: 30)")
+    parser.add_argument("--api-key", default=os.getenv("AGENT_API_KEY", ""), help="Optional X-Agent-Key (or set AGENT_API_KEY env)")
     args = parser.parse_args()
 
     print(f"==================================================")
     print(f"  Campus Monitor Agent v1.0.0 (Device #{args.device_id})")
     print(f"  Reporting to: {args.server}")
-    print(f"  Interval: {args.interval}s")
+    print(f"  Interval: {args.interval}s | Auth Key: {'Configured' if args.api_key else 'None'}")
     print(f"==================================================")
 
     while True:
+        cycle_start = time.monotonic()
         stats = get_system_stats()
-        send_heartbeat(args.server, args.device_id, stats)
-        time.sleep(args.interval)
+        send_heartbeat(args.server, args.device_id, stats, api_key=args.api_key)
+        elapsed = time.monotonic() - cycle_start
+        time.sleep(max(1.0, args.interval - elapsed))
 
 if __name__ == "__main__":
     main()

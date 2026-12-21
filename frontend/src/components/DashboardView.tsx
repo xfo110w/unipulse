@@ -2,11 +2,10 @@ import React from 'react';
 import { 
   CheckCircle2, XCircle, AlertTriangle, 
   Wrench, ShieldCheck, ArrowUpRight, 
-  Tv, Monitor, Network, Wifi, Server, Volume2, BatteryCharging, Cpu, Plus, RefreshCw, History, TrendingUp, Edit3,
-  Stethoscope, MapPin, Zap, Building2
+  Tv, Monitor, Network, Wifi, Server, Volume2, BatteryCharging, Cpu, Plus, RefreshCw, TrendingUp, Edit3,
+  Stethoscope, Building2
 } from 'lucide-react';
 import { DashboardStats, Device, Incident } from '../types';
-import { formatThaiTime } from '../utils/date';
 
 interface DashboardViewProps {
   stats: DashboardStats | null;
@@ -448,7 +447,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       <span className="text-[10px] bg-slate-100 text-slate-600 dark:bg-[#251747] px-1.5 py-0.5 rounded dark:text-amber-300/80 font-mono border border-slate-200 dark:border-purple-800/40">
                         {device.check_type}
                       </span>
-                      {device.response_time_ms && (
+                      {device.response_time_ms != null && (
                         <span className="text-emerald-600 dark:text-emerald-400 font-mono text-[11px] font-semibold">
                           {device.response_time_ms}ms
                         </span>

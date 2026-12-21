@@ -1,5 +1,6 @@
 import asyncio
 from datetime import datetime, timezone
+import math
 import platform
 import re
 import socket
@@ -38,9 +39,9 @@ async def check_ping(host: str, timeout_sec: float = 2.0) -> Tuple[bool, Optiona
     timeout_ms = int(timeout_sec * 1000)
     
     if IS_WINDOWS:
-        cmd = ["ping", "-n", "1", "-w", str(timeout_ms), host]
+        cmd = ["ping", "-n", "1", "-w", str(max(100, timeout_ms)), host]
     else:
-        cmd = ["ping", "-c", "1", "-W", str(int(timeout_sec)), host]
+        cmd = ["ping", "-c", "1", "-W", str(max(1, math.ceil(timeout_sec))), host]
         
     try:
         code, output = await asyncio.to_thread(_sync_ping, cmd, timeout_sec)
@@ -334,13 +335,19 @@ async def check_snmp(
     """
     start_time = time.perf_counter()
     loop = asyncio.get_running_loop()
-    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    sock.setblocking(False)
+    sock: Optional[socket.socket] = None
 
     packet = _build_snmp_get(community or "public", "1.3.6.1.2.1.1.3.0")
 
     try:
-        sock.connect((host, port or 161))
+        infos = await asyncio.wait_for(
+            loop.getaddrinfo(host, port or 161, type=socket.SOCK_DGRAM),
+            timeout=timeout_sec,
+        )
+        family, socktype, proto, _, sockaddr = infos[0]
+        sock = socket.socket(family, socktype, proto)
+        sock.setblocking(False)
+        sock.connect(sockaddr)
         sock.send(packet)
         response_data = await asyncio.wait_for(loop.sock_recv(sock, 2048), timeout=timeout_sec)
         latency = round((time.perf_counter() - start_time) * 1000, 2)
@@ -358,7 +365,8 @@ async def check_snmp(
     except Exception as e:
         return False, None, f"SNMP Error: {str(e)}", None
     finally:
-        sock.close()
+        if sock is not None:
+            sock.close()
 
 async def check_snmp_v3(
     host: str,
@@ -377,13 +385,19 @@ async def check_snmp_v3(
     """
     start_time = time.perf_counter()
     loop = asyncio.get_running_loop()
-    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    sock.setblocking(False)
+    sock: Optional[socket.socket] = None
 
     packet = _build_snmp_v3_discovery()
 
     try:
-        sock.connect((host, port or 161))
+        infos = await asyncio.wait_for(
+            loop.getaddrinfo(host, port or 161, type=socket.SOCK_DGRAM),
+            timeout=timeout_sec,
+        )
+        family, socktype, proto, _, sockaddr = infos[0]
+        sock = socket.socket(family, socktype, proto)
+        sock.setblocking(False)
+        sock.connect(sockaddr)
         sock.send(packet)
         response_data = await asyncio.wait_for(loop.sock_recv(sock, 2048), timeout=timeout_sec)
         latency = round((time.perf_counter() - start_time) * 1000, 2)
@@ -407,7 +421,8 @@ async def check_snmp_v3(
     except Exception as e:
         return False, None, f"SNMP v3 Error: {str(e)}", None
     finally:
-        sock.close()
+        if sock is not None:
+            sock.close()
 
 async def check_device_health(device) -> Tuple[bool, Optional[float], str, bool, Optional[dict]]:
     """

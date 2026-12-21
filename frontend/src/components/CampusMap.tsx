@@ -4,19 +4,7 @@ import {
   Navigation, ExternalLink, Edit3, Trash2, X
 } from 'lucide-react';
 import { Building, Device, CustomPin } from '../types';
-import { CAMPUS_MAP_PINS, CampusMapPin } from '../data/campusMapPins';
-
-export { CAMPUS_MAP_PINS };
-export type { CampusMapPin };
-
-// Primary lookup table (first occurrence per building ID) kept for reference compatibility
-export const BUILDING_COORDINATES: Record<number, { x: number; y: number; label?: string }> =
-  CAMPUS_MAP_PINS.reduce((acc, pin) => {
-    if (!acc[pin.buildingId]) {
-      acc[pin.buildingId] = { x: pin.x, y: pin.y, label: `อาคาร ${pin.buildingId}` };
-    }
-    return acc;
-  }, {} as Record<number, { x: number; y: number; label?: string }>);
+import { CAMPUS_MAP_PINS } from '../data/campusMapPins';
 
 interface CampusMapProps {
   buildings: Building[];

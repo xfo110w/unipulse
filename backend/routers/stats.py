@@ -22,9 +22,10 @@ async def get_dashboard_stats(db: AsyncSession = Depends(get_db), _=Depends(requ
     warning = sum(1 for d in devices if d.status == "WARNING")
     maintenance = sum(1 for d in devices if d.status == "MAINTENANCE")
     
-    # Calculate health %
-    active_monitored = total - maintenance
-    health_pct = round((online / active_monitored * 100), 1) if active_monitored > 0 else 100.0
+    # Calculate health % (exclude MAINTENANCE and unchecked UNKNOWN; WARNING is still reachable/online)
+    active_monitored = sum(1 for d in devices if d.status not in ("MAINTENANCE", "UNKNOWN"))
+    reachable_count = online + warning
+    health_pct = round((reachable_count / active_monitored * 100), 1) if active_monitored > 0 else 100.0
     
     # Open incidents
     inc_stmt = select(func.count(Incident.id)).where(Incident.status.in_(["OPEN", "ACKNOWLEDGED"]))

@@ -173,7 +173,12 @@ async def login(payload: LoginRequest, db: AsyncSession = Depends(get_db)):
                 detail=f"เซิร์ฟเวอร์ SSO ตอบกลับสถานะ {resp.status_code}: {resp.text[:150]}",
             )
     else:
-        # Prototype / offline mode (when BRU_SSO_API_KEY is not configured)
+        # Prototype / offline mode (must be explicitly enabled via ALLOW_OFFLINE_LOGIN=true)
+        if not settings.ALLOW_OFFLINE_LOGIN:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="ยังไม่ได้ตั้งค่า BRU_SSO_API_KEY ในไฟล์ .env จึงไม่สามารถยืนยันตัวตนได้ (หากต้องการทดสอบแบบ Offline กรุณาตั้ง ALLOW_OFFLINE_LOGIN=true ในไฟล์ .env)",
+            )
         if not env_admins:
             existing_any = (await db.execute(select(AuthorizedUser.id).limit(1))).scalar_one_or_none()
             if not existing_any:
