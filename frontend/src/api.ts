@@ -20,6 +20,22 @@ export function getAuthToken(): string | null {
   return sessionStorage.getItem('unipulse_token') || localStorage.getItem('unipulse_token');
 }
 
+function extractApiError(data: any, fallback: string): string {
+  const detail = data?.detail;
+  if (typeof detail === 'string' && detail.trim()) return detail;
+  if (Array.isArray(detail) && detail.length > 0) {
+    return detail
+      .map((item: any) => {
+        if (typeof item === 'string') return item;
+        const field = Array.isArray(item?.loc) ? item.loc.slice(1).join('.') : '';
+        const msg = item?.msg || JSON.stringify(item);
+        return field ? `${field}: ${msg}` : msg;
+      })
+      .join('; ');
+  }
+  return fallback;
+}
+
 async function authFetch(input: string, init: RequestInit = {}): Promise<Response> {
   const token = getAuthToken();
   const headers = new Headers(init.headers || {});
@@ -69,7 +85,7 @@ export const api = {
     });
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
-      throw new Error(err.detail || 'ไม่สามารถบันทึกอุปกรณ์ได้');
+      throw new Error(extractApiError(err, 'ไม่สามารถบันทึกอุปกรณ์ได้'));
     }
     return res.json();
   },
@@ -82,7 +98,7 @@ export const api = {
     });
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
-      throw new Error(err.detail || 'ไม่สามารถอัปเดตอุปกรณ์ได้');
+      throw new Error(extractApiError(err, 'ไม่สามารถอัปเดตอุปกรณ์ได้'));
     }
     return res.json();
   },
@@ -106,7 +122,7 @@ export const api = {
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      throw new Error(data.detail || 'ไม่สามารถนำเข้าข้อมูลอุปกรณ์ได้');
+      throw new Error(extractApiError(data, 'ไม่สามารถนำเข้าข้อมูลอุปกรณ์ได้'));
     }
     return data;
   },

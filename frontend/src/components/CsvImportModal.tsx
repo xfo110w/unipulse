@@ -53,7 +53,18 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
 
     const reader = new FileReader();
     reader.onload = () => {
-      const text = typeof reader.result === 'string' ? reader.result : '';
+      let text = '';
+      if (reader.result instanceof ArrayBuffer) {
+        const bytes = new Uint8Array(reader.result);
+        try {
+          text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+        } catch {
+          // Fallback for Thai ANSI CSV saved directly by Microsoft Excel (Windows-874 / TIS-620)
+          text = new TextDecoder('windows-874').decode(bytes);
+        }
+      } else if (typeof reader.result === 'string') {
+        text = reader.result;
+      }
       const { rows, headerError } = parseDevicesCsvForPreview(text, buildings, existingDevices);
       if (headerError) {
         setParseError(headerError);
@@ -65,7 +76,7 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
     reader.onerror = () => {
       setParseError('ไม่สามารถอ่านไฟล์ได้ กรุณาลองใหม่อีกครั้ง');
     };
-    reader.readAsText(file, 'utf-8');
+    reader.readAsArrayBuffer(file);
   };
 
   const handleReset = () => {
@@ -90,12 +101,28 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
     setIsImporting(true);
     setParseError(null);
     try {
-      const res = await api.bulkImportDevices(
-        importableRows.map((r) => r.data),
-        skipDuplicates
-      );
-      setImportResult(res);
-      if (res.created_count > 0) {
+      const CHUNK_SIZE = 500;
+      const allData = importableRows.map((r) => r.data);
+      const aggregated: DeviceBulkImportResponse = {
+        total_rows: 0,
+        created_count: 0,
+        skipped_count: 0,
+        failed_count: 0,
+        errors: [],
+      };
+
+      for (let i = 0; i < allData.length; i += CHUNK_SIZE) {
+        const chunk = allData.slice(i, i + CHUNK_SIZE);
+        const res = await api.bulkImportDevices(chunk, skipDuplicates);
+        aggregated.total_rows += res.total_rows;
+        aggregated.created_count += res.created_count;
+        aggregated.skipped_count += res.skipped_count;
+        aggregated.failed_count += res.failed_count;
+        aggregated.errors.push(...res.errors);
+      }
+
+      setImportResult(aggregated);
+      if (aggregated.created_count > 0) {
         await onImported();
       }
     } catch (err: any) {
@@ -119,7 +146,7 @@ export const CsvImportModal: React.FC<CsvImportModalProps> = ({
                 นำเข้าอุปกรณ์จากไฟล์ CSV (Bulk Import)
               </h2>
               <p className="text-xs text-slate-500 dark:text-purple-200/70">
-                รองรับทั้งไฟล์ Template และไฟล์ที่ Export ออกจากระบบ (UTF-8) สูงสุด 500 รายการต่อครั้ง
+                รองรับไฟล์ Template และไฟล์ที่ Export ออกจากระบบ (ทั้ง UTF-8 และ Excel ภาษาไทย Windows-874)
               </p>
             </div>
           </div>

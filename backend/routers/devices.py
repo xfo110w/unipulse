@@ -170,6 +170,23 @@ async def bulk_import_devices(
         if sec_level not in ("noAuthNoPriv", "authNoPriv", "authPriv"):
             sec_level = "authPriv"
 
+        if check_type == "SNMP" and snmp_ver == "v3" and not row.is_simulation:
+            v3_user = (row.snmp_username or "").strip()
+            v3_auth = (row.snmp_auth_key or "").strip()
+            v3_priv = (row.snmp_priv_key or "").strip()
+            if not v3_user:
+                failed_count += 1
+                errors.append(DeviceImportErrorItem(row=row_num, name=clean_name, ip_address=clean_ip, reason="SNMP v3 ต้องระบุ snmp_username"))
+                continue
+            if sec_level in ("authNoPriv", "authPriv") and len(v3_auth) < 8:
+                failed_count += 1
+                errors.append(DeviceImportErrorItem(row=row_num, name=clean_name, ip_address=clean_ip, reason=f"SNMP v3 ({sec_level}) ต้องระบุ snmp_auth_key อย่างน้อย 8 ตัวอักษร"))
+                continue
+            if sec_level == "authPriv" and len(v3_priv) < 8:
+                failed_count += 1
+                errors.append(DeviceImportErrorItem(row=row_num, name=clean_name, ip_address=clean_ip, reason="SNMP v3 (authPriv) ต้องระบุ snmp_priv_key อย่างน้อย 8 ตัวอักษร"))
+                continue
+
         init_status = (row.status or "UNKNOWN").strip().upper()
         if init_status not in VALID_STATUSES or init_status in ("ONLINE", "OFFLINE", "WARNING"):
             init_status = "UNKNOWN"

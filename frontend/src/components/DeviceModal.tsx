@@ -320,9 +320,11 @@ export const DeviceModal: React.FC<DeviceModalProps> = ({
               <select
                 value={checkType}
                 onChange={(e) => {
-                  const val = e.target.value as any;
+                  const val = e.target.value as Device['check_type'];
                   setCheckType(val);
                   if (val === 'SNMP' && !port) setPort(161);
+                  else if (val === 'PJLINK' && !port) setPort(4352);
+                  else if (val === 'PING' && (port === 161 || port === 4352)) setPort(undefined);
                 }}
                 className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:border-purple-600 dark:focus:border-amber-400"
               >
@@ -497,10 +499,12 @@ export const DeviceModal: React.FC<DeviceModalProps> = ({
                           type="password"
                           autoComplete="new-password"
                           name="snmp_v3_auth_key"
+                          required={!device && !isSimulation}
+                          minLength={8}
                           placeholder={
                             device?.has_snmp_auth_key
                               ? '•••••••• (บันทึกไว้แล้ว — เว้นว่างหากไม่เปลี่ยน)'
-                              : 'รหัสผ่านยืนยันตัวตน (Auth Passphrase)'
+                              : 'รหัสผ่านยืนยันตัวตนอย่างน้อย 8 ตัวอักษร (Auth Passphrase)'
                           }
                           value={snmpAuthKey}
                           onChange={(e) => setSnmpAuthKey(e.target.value)}
@@ -537,10 +541,12 @@ export const DeviceModal: React.FC<DeviceModalProps> = ({
                           type="password"
                           autoComplete="new-password"
                           name="snmp_v3_priv_key"
+                          required={!device && !isSimulation}
+                          minLength={8}
                           placeholder={
                             device?.has_snmp_priv_key
                               ? '•••••••• (บันทึกไว้แล้ว — เว้นว่างหากไม่เปลี่ยน)'
-                              : 'รหัสผ่านเข้ารหัสข้อมูล (Priv Key)'
+                              : 'รหัสผ่านเข้ารหัสข้อมูลอย่างน้อย 8 ตัวอักษร (Priv Key)'
                           }
                           value={snmpPrivKey}
                           onChange={(e) => setSnmpPrivKey(e.target.value)}

@@ -467,6 +467,23 @@ export function parseDevicesCsvForPreview(
       description: rawObj.description || null,
     };
 
+    let snmpV3Error = '';
+    if (checkType === 'SNMP' && snmpVersion === 'v3') {
+      if (!rowData.snmp_username) {
+        snmpV3Error = 'SNMP v3 ต้องระบุ snmp_username';
+      } else if (
+        (snmpSecurityLevel === 'authNoPriv' || snmpSecurityLevel === 'authPriv') &&
+        (!rowData.snmp_auth_key || rowData.snmp_auth_key.length < 8)
+      ) {
+        snmpV3Error = `SNMP v3 (${snmpSecurityLevel}) ต้องระบุ snmp_auth_key อย่างน้อย 8 ตัวอักษร`;
+      } else if (
+        snmpSecurityLevel === 'authPriv' &&
+        (!rowData.snmp_priv_key || rowData.snmp_priv_key.length < 8)
+      ) {
+        snmpV3Error = 'SNMP v3 (authPriv) ต้องระบุ snmp_priv_key อย่างน้อย 8 ตัวอักษร';
+      }
+    }
+
     const dupKey = `${ipAddress.toLowerCase()}|${port ?? ''}`;
     let validationStatus: 'valid' | 'duplicate' | 'error' = 'valid';
     let message = 'พร้อมนำเข้า';
@@ -486,6 +503,9 @@ export function parseDevicesCsvForPreview(
     } else if (buildingError) {
       validationStatus = 'error';
       message = buildingError;
+    } else if (snmpV3Error) {
+      validationStatus = 'error';
+      message = snmpV3Error;
     } else if (existingKeys.has(dupKey)) {
       validationStatus = 'duplicate';
       message = 'ซ้ำกับอุปกรณ์ในระบบ';
