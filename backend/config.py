@@ -67,7 +67,10 @@ class Settings:
         return os.getenv("TELEGRAM_CHAT_ID", "").strip()
 
     # BRU SSO Login Configuration (Configured via .env)
-    BRU_SSO_LOGIN_URL: str = os.getenv("BRU_SSO_LOGIN_URL", "https://sso.bru.ac.th/api/login")
+    @property
+    def BRU_SSO_LOGIN_URL(self) -> str:
+        _load_env_file()
+        return os.getenv("BRU_SSO_LOGIN_URL", "https://sso.bru.ac.th/api/login").strip()
 
     @property
     def BRU_SSO_VERIFY_SSL(self) -> bool:

@@ -373,7 +373,13 @@ export function App() {
           />
         )}
 
-        {currentTab === 'settings' && <SettingsView canEdit={canEdit} />}
+        {currentTab === 'settings' && (
+          <SettingsView
+            canEdit={canEdit}
+            userRole={currentUserRole}
+            onNavigateTab={setCurrentTab}
+          />
+        )}
 
         {currentTab === 'users' && currentUserRole === 'SUPER_ADMIN' && (
           <UsersView currentSsoUsername={currentSsoUsername} />

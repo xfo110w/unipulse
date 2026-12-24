@@ -28,7 +28,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       badge: stats?.open_incidents_count,
       alert: (stats?.open_incidents_count || 0) > 0,
     },
-    { id: 'settings', label: 'ตั้งค่า & Telegram', en: 'Settings', icon: Sliders },
+    { id: 'settings', label: 'ตั้งค่าระบบ', en: 'Settings', icon: Sliders },
     ...(userRole === 'SUPER_ADMIN'
       ? [{ id: 'users', label: 'จัดการสิทธิ์ผู้ใช้', en: 'Users', icon: ShieldCheck }]
       : []),

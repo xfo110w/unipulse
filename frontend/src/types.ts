@@ -185,3 +185,33 @@ export interface DeviceBulkImportResponse {
   failed_count: number;
   errors: DeviceImportErrorItem[];
 }
+
+export interface SystemSettingsOverview {
+  config_source: string;
+  telegram: {
+    configured: boolean;
+    chat_id: string;
+    bot_token_masked: string;
+  };
+  sso: {
+    configured: boolean;
+    login_url: string;
+    api_key_masked: string;
+    verify_ssl: boolean;
+    allow_offline_login: boolean;
+  };
+  security: {
+    super_admin_count: number;
+    super_admin_users: string[];
+    jwt_expire_hours: number;
+    jwt_secret_source: string;
+    agent_api_key_configured: boolean;
+  };
+  monitoring: {
+    default_check_interval: number;
+    alert_consecutive_failures: number;
+    ping_timeout: number;
+    port_timeout: number;
+    http_timeout: number;
+  };
+}

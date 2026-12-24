@@ -12,6 +12,7 @@ import type {
   UserRole,
   DeviceImportRow,
   DeviceBulkImportResponse,
+  SystemSettingsOverview,
 } from './types';
 
 const BASE_URL = '/api/v1';
@@ -248,7 +249,20 @@ export const api = {
   async testNotification(): Promise<{ status: string; message: string }> {
     const res = await authFetch(`${BASE_URL}/settings/test-notification`, { method: 'POST' });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.detail || 'Test notification failed');
+    if (!res.ok) throw new Error(extractApiError(data, 'Test notification failed'));
+    return data;
+  },
+
+  async getSystemSettingsOverview(): Promise<SystemSettingsOverview> {
+    const res = await authFetch(`${BASE_URL}/settings/system-overview`);
+    if (!res.ok) throw new Error('Failed to fetch system settings overview');
+    return res.json();
+  },
+
+  async testSsoConnection(): Promise<{ status: string; http_status: number; latency_ms: number; message: string }> {
+    const res = await authFetch(`${BASE_URL}/settings/test-sso`, { method: 'POST' });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(extractApiError(data, 'ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ BRU SSO ได้'));
     return data;
   },
 
